@@ -1,0 +1,54 @@
+{
+  "appid": "1906565325",
+  "secret": "f1Nk8WvLlCd5X0TxRwRxT0Y6fEoOzaCo",
+  "sandbox": false,
+  "bot_name": "CN联运查询插件",
+  "prefix_free": true,
+  "prefixes": [
+    "/",
+    "!",
+    "！"
+  ],
+  "image_mode": true,
+  "fleet": {
+    "max_single_report": 5000,
+    "vtc_id": 11325
+  },
+  "cntir": {
+    "ttl": 300,
+    "base": "https://cntir.ltchedui.com/api"
+  },
+  "groups": [],
+  "allow_all_groups": true,
+  "milestone": {
+    "enabled": true,
+    "step": 50,
+    "kook_url": "https://kook.vip/HRtP8J",
+    "signature": "见习支持 | 商洛",
+    "push_groups": [],
+    "active_push": true,
+    "thanks_paragraphs": [
+      "感谢各位近两个月来对 CNTIR 平台的信任与支持！感谢每一位车队负责人把伙伴们带到这里，感谢运营组的朋友日夜守护服务器与数据，更感谢所有车友愿意把里程和故事留在这块平台上。是你们的每一次加入，让这里真正成了一个大家庭。",
+      "愿每一位车友在新的一程里平安出行、路路顺畅，愿车队的兄弟姐妹越聚越多、跑得越来越远，也愿 CNTIR 平台继续陪大家跑遍每一座城市、记录每一段真实里程。"
+    ]
+  },
+  "push_groups": [],
+  "welcome": {
+    "enabled": true,
+    "group_name": "CNTIR交流群",
+    "blessings": [
+      "祝你路上顺风顺水，出车一路绿灯。",
+      "愿你今天好运连连，接的都是好活。",
+      "祝你游戏愉快，现实生活也顺心如意。",
+      "愿你一路平安，里程蹭蹭往上涨。",
+      "新的一天，祝你事事顺心，跑车加油！",
+      "愿你身体健康、家人平安，路上慢点开。"
+    ]
+  },
+  "author": "鹿途-商洛",
+  "qq_group": "573384844",
+  "version": "v1.16.0",
+  "certified_vtc_ids": [
+    2
+  ]
+}

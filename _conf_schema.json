@@ -1,0 +1,42 @@
+{
+  "http_api": {
+    "type": "string",
+    "description": "OneBot11 HTTP 接口地址（发消息用）。LLBot 默认 http://127.0.0.1:3000；LLBot Desktop/PMHQ 常见 http://127.0.0.1:13000",
+    "default": "http://127.0.0.1:3000"
+  },
+  "image_mode": {
+    "type": "bool",
+    "description": "是否把查询结果渲染成图片卡片（关闭后只发纯文本）",
+    "default": true
+  },
+  "bot_name": {
+    "type": "string",
+    "description": "机器人名称，用于卡片标题和兜底回复抬头",
+    "default": "CN联运查询插件"
+  },
+  "allow_all_groups": {
+    "type": "bool",
+    "description": "是否所有群都响应；关闭后只响应下面白名单里的群",
+    "default": true
+  },
+  "group_whitelist": {
+    "type": "list",
+    "description": "群白名单（群号，每行一个）。只在「允许所有群」关闭时生效",
+    "default": []
+  },
+  "api_base": {
+    "type": "string",
+    "description": "CNTIR 数据接口地址，改这里可切到测试服",
+    "default": "https://cntir.ltchedui.com/api"
+  },
+  "cache_ttl": {
+    "type": "int",
+    "description": "接口结果缓存秒数，越大越省接口调用、数据刷新越慢",
+    "default": 300
+  },
+  "milestone_enabled": {
+    "type": "bool",
+    "description": "是否播报注册人数里程碑喜报",
+    "default": true
+  }
+}
