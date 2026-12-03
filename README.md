@@ -146,11 +146,10 @@ astrbot_plugin_cn/
     ├── official_main.py # CNTIR 查询业务（文案、绘图、数据）
     ├── shim.py          # OneBot11 传输层（已剔掉群管钩子）
     ├── config.json      # 内核配置（appid/secret/版本等）
-    ├── VERSION          # 1.16.0
-    └── data/            # 旧版数据位置，仅首次启动迁移用，运行期不再写入
+    └── VERSION          # 1.16.0
 ```
 
-运行数据在 `<AstrBot>/data/plugin_data/astrbot_plugin_cn/`（见第三节）。
+包内**不带任何数据文件**，运行数据一律在 `<AstrBot>/data/plugin_data/astrbot_plugin_cn/`（见第三节）。
 `bindings.json` 里是「QQ号 → CN编号」绑定，迁移旧数据把文件放进这个数据目录再重启即可。
 
 ---
