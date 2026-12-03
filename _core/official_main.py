@@ -1847,13 +1847,21 @@ def render_milestone_card(stage, stats, period_word):
         def ctext(y, s, font, fill):
             d.text(((W - _txt_w(d, s, font)) / 2, y), s, font=font, fill=fill)
 
-        rib = "喜 报"
-        rib_w = _txt_w(d, rib, f_rib) + 108
+        # 报头：两字按墨迹宽度精确居中
+        c1, c2 = "喜", "报"
+        b1 = d.textbbox((0, 0), c1, font=f_rib, anchor="la")
+        b2 = d.textbbox((0, 0), c2, font=f_rib, anchor="la")
+        iw1, iw2 = b1[2] - b1[0], b2[2] - b2[0]
+        cgap = 34
+        rib_w = iw1 + cgap + iw2 + 108
         rx = (W - rib_w) / 2
         d.rounded_rectangle([rx, Y_RIB, rx + rib_w, Y_RIB + H_RIB], radius=18, fill=(190, 32, 38))
         d.rounded_rectangle([rx + 6, Y_RIB + 6, rx + rib_w - 6, Y_RIB + H_RIB - 6],
                             radius=13, outline=(255, 214, 102), width=3)
-        d.text((rx + 54, Y_RIB + 14), rib, font=f_rib, fill=(255, 248, 236))
+        ty = Y_RIB + 16
+        d.text((rx + 54 - b1[0], ty - b1[1]), c1, font=f_rib, fill=(255, 248, 236), anchor="la")
+        d.text((rx + 54 - b1[0] + iw1 + cgap - b2[0], ty - b2[1]), c2,
+               font=f_rib, fill=(255, 248, 236), anchor="la")
 
         ctext(Y_SUB, "%s · CNTIR 平台注册人数突破" % (period_word or ""), f_sub, (206, 194, 176))
 
@@ -1908,8 +1916,9 @@ def render_milestone_card(stage, stats, period_word):
         chip(PAD + w1 + 16, "KOOK 频道", kook.replace("https://", ""),
              (118, 178, 250), (20, 30, 46), (52, 94, 148))
 
+        # 落款：官网职位配色（职位与名字同色）
         xr = W - PAD
-        d.text((xr, Y_SIGN), "此致，", font=f_sub, fill=(148, 144, 138), anchor="ra")
+        d.text((xr, Y_SIGN - 4), "此致，", font=_font(34), fill=(198, 192, 184), anchor="ra")
         y2 = Y_SIGN + 44
         nw2 = _txt_w(d, who, f_sign_n)
         rw = _txt_w(d, role, f_sign_r)
@@ -1920,8 +1929,8 @@ def render_milestone_card(stage, stats, period_word):
         d.ellipse([xa, y2 + 20, xa + dot * 2, y2 + 20 + dot * 2], fill=role_c)
         xr2 = xa + dot * 2 + 10
         d.text((xr2, y2), role, font=f_sign_r, fill=role_c)
-        d.text((xr2 + rw, y2), " | ", font=f_sign_r, fill=(120, 116, 112))
-        d.text((xr2 + rw + sep_w, y2 - 2), who, font=f_sign_n, fill=(252, 250, 246))
+        d.text((xr2 + rw, y2), " | ", font=f_sign_r, fill=role_c)
+        d.text((xr2 + rw + sep_w, y2 - 2), who, font=f_sign_n, fill=role_c)
 
         name, ver, author, _q = _card_meta()
         d.text((PAD, H - 44), "CNTIR查询 %s · 交流群 %s · cntir.ltchedui.com" % (ver, qq),
@@ -1933,6 +1942,7 @@ def render_milestone_card(stage, stats, period_word):
     except Exception:
         log("渲染喜报卡失败：" + traceback.format_exc(limit=2))
         return None
+
 
 
 

@@ -23,7 +23,7 @@ from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
-VERSION = "1.7.2"
+VERSION = "1.7.3"
 DISPLAY_NAME = "CNTIR查询"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
