@@ -5,7 +5,7 @@
 自带业务内核（`_core/`），换服务器不用再单独带 `official-cn` 目录。
 
 - 插件显示名：**CNTIR查询**
-- 插件版本：1.6.1
+- 插件版本：1.6.2
 - 内核版本：1.16.0
 - 适配：AstrBot 4.x（Python ≥ 3.12）
 - 依赖：`aiohttp`、`pillow`（AstrBot 自带）
@@ -37,7 +37,27 @@
 
 ---
 
-## 三、配置项
+## 三、数据存在哪（1.6.2 起）
+
+运行数据统一写到 AstrBot 的插件数据目录，不再写进插件自身目录：
+
+```
+<AstrBot>/data/plugin_data/astrbot_plugin_cn/
+├── bindings.json      # QQ号 → CN编号 绑定
+├── checkin.json       # 签到记录
+├── groups.json        # 群记录
+├── milestone.json     # 里程碑播报状态
+├── pending_notice.txt # 待发通知
+└── logs/bot.log       # 插件日志
+```
+
+- 升级/重装插件不会丢数据；备份、迁移整机只要拷这一个目录。
+- 首次启动会把旧版写在 `_core/data/` 里的数据**自动搬过来**（只补缺失文件，不覆盖已有数据）。
+- 想指定别的位置，启动前设环境变量 `CN_DATA_DIR=/your/path` 即可。
+
+---
+
+## 四、配置项
 
 | 配置 | 说明 | 默认 |
 | --- | --- | --- |
@@ -52,7 +72,7 @@
 
 ---
 
-## 四、指令表（25 条，全部注册进后台「功能帮助」）
+## 五、指令表（25 条，全部注册进后台「功能帮助」）
 
 不加 `/` 也能用，@机器人直接说即可。**所有指令的回复都是内核渲染的图片卡片**，包括「菜单」本身。
 
@@ -98,7 +118,7 @@
 
 ---
 
-## 五、排错速查
+## 六、排错速查
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
@@ -113,28 +133,36 @@
 
 ---
 
-## 六、目录结构
+## 七、目录结构
 
 ```
 astrbot_plugin_cn/
 ├── main.py              # AstrBot 桥接层：25 条命令 + 事件翻译 + 配置注入
 ├── metadata.yaml        # 插件元数据（display_name: CNTIR查询）
 ├── _conf_schema.json    # WebUI 配置表单
-├── VERSION              # 1.6.0
+├── VERSION              # 1.6.2
 ├── README.md            # 本文件
 └── _core/               # 自带业务内核
     ├── official_main.py # CNTIR 查询业务（文案、绘图、数据）
     ├── shim.py          # OneBot11 传输层（已剔掉群管钩子）
     ├── config.json      # 内核配置（appid/secret/版本等）
     ├── VERSION          # 1.16.0
-    └── data/            # 绑定、群列表、里程碑、签到
+    └── data/            # 旧版数据位置，仅首次启动迁移用，运行期不再写入
 ```
 
-`_core/data/bindings.json` 里是「QQ号 → CN编号」绑定，要迁移旧数据直接覆盖这个文件再重启。
+运行数据在 `<AstrBot>/data/plugin_data/astrbot_plugin_cn/`（见第三节）。
+`bindings.json` 里是「QQ号 → CN编号」绑定，迁移旧数据把文件放进这个数据目录再重启即可。
 
 ---
 
-## 七、更新记录
+## 八、更新记录
+
+**1.6.2**
+
+- 按 AstrBot 插件数据规范整改：绑定 / 签到 / 群记录 / 里程碑 / 待发通知 / 日志全部改写到
+  `data/plugin_data/astrbot_plugin_cn/`，不再往插件自身目录里写；首次启动自动迁移旧数据
+- 新增 `CN_DATA_DIR` 环境变量，可自定义数据目录
+- 三处版本号同步 1.6.2
 
 **1.6.1**
 

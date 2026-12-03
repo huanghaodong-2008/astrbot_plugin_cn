@@ -31,6 +31,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import traceback
@@ -44,11 +45,49 @@ except ImportError:
     raise
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
-LOG_DIR = os.path.join(BASE_DIR, "logs")
 CFG_PATH = os.path.join(BASE_DIR, "config.json")
+LEGACY_DATA_DIR = os.path.join(BASE_DIR, "data")   # 旧版数据位置，仅用于一次性迁移
+
+
+def _resolve_data_dir():
+    """数据目录：优先用 AstrBot 的 data/plugin_data/astrbot_plugin_cn。"""
+    env_dir = (os.environ.get("CN_DATA_DIR") or "").strip()
+    if env_dir:
+        return os.path.abspath(env_dir)
+    try:
+        from astrbot.core.utils.astrbot_path import get_astrbot_data_path
+
+        root = get_astrbot_data_path()
+        if root:
+            return os.path.join(root, "plugin_data", "astrbot_plugin_cn")
+    except Exception:
+        pass
+    return LEGACY_DATA_DIR
+
+
+DATA_DIR = _resolve_data_dir()
+LOG_DIR = os.path.join(DATA_DIR, "logs")
 BIND_PATH = os.path.join(DATA_DIR, "bindings.json")
 MS_PATH = os.path.join(DATA_DIR, "milestone.json")
+
+
+def _migrate_legacy_data():
+    """把旧版写在插件目录内的数据搬到数据目录，只补缺失文件，不覆盖新数据。"""
+    try:
+        if os.path.abspath(DATA_DIR) == os.path.abspath(LEGACY_DATA_DIR):
+            return
+        if not os.path.isdir(LEGACY_DATA_DIR):
+            return
+        for name in os.listdir(LEGACY_DATA_DIR):
+            src = os.path.join(LEGACY_DATA_DIR, name)
+            dst = os.path.join(DATA_DIR, name)
+            if os.path.isfile(src) and not os.path.exists(dst):
+                try:
+                    shutil.copy2(src, dst)
+                except Exception:
+                    pass
+    except Exception:
+        pass
 
 API_BASE = "https://cntir.ltchedui.com/api"
 UA = "Lutu-Bot/1.0"
@@ -78,6 +117,7 @@ def log(msg):
 def ensure_dirs():
     os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(LOG_DIR, exist_ok=True)
+    _migrate_legacy_data()
 
 
 def load_json(path, default):
