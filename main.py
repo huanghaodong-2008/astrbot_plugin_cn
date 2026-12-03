@@ -23,7 +23,7 @@ from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
-VERSION = "1.6.4"
+VERSION = "1.7.0"
 DISPLAY_NAME = "CNTIR查询"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -258,8 +258,8 @@ _GROUP_ADMIN_RE = re.compile(
 
 @register(
     "astrbot_plugin_cn",
-    "桃雾",
-    "CNTIR查询",
+    "商洛",
+    "CNTIR查询 · CN 平台数据查询（图片卡片 · 自动推送）",
     VERSION,
 )
 class CNBridgePlugin(Star):
@@ -275,6 +275,10 @@ class CNBridgePlugin(Star):
         get = c.get if hasattr(c, "get") else (lambda k, d=None: d)
 
         _official.CFG["image_mode"] = bool(get("image_mode", True))
+        # 卡片落款：版本跟插件走，作者与交流群固定，避免内核 config.json 里的旧值
+        _official.CFG["version"] = VERSION
+        _official.CFG["author"] = "商洛"
+        _official.CFG.setdefault("qq_group", "573384844")
         name = str(get("bot_name", "") or "").strip()
         if name:
             _official.CFG["bot_name"] = name
@@ -318,7 +322,7 @@ class CNBridgePlugin(Star):
         except Exception:
             logger.error("[CN] 内核加载失败\n" + traceback.format_exc())
             return
-        logger.info("[CN] 插件就绪（纯查询模式，群管已移除，指令 25 条）")
+        logger.info("[CN] 插件就绪（纯查询模式，群管已移除，指令 28 条）")
 
     # ------------------------------------------------------------------ 指令
     # 下面每条都单独注册，只为在后台「功能帮助」里逐条可见；真正的回复统一走
@@ -471,6 +475,24 @@ class CNBridgePlugin(Star):
     @filter.command("运势", alias={"今日运势", "抽签", "运气"})
     async def cn_fortune(self, event: AstrMessageEvent):
         """今日运势"""
+        if False:
+            yield
+
+    @filter.command("喜报", alias={"喜报测试", "测试喜报"})
+    async def cn_xibao(self, event: AstrMessageEvent):
+        """生成一张测试喜报（图片卡片）"""
+        if False:
+            yield
+
+    @filter.command("检测开服", alias={"开服检测", "查开服", "开服状态"})
+    async def cn_server_check(self, event: AstrMessageEvent):
+        """检测开服变化：与上次比对开服增减"""
+        if False:
+            yield
+
+    @filter.command("更新", alias={"更新日志", "版本更新"})
+    async def cn_changelog(self, event: AstrMessageEvent):
+        """插件版本与平台更新日志"""
         if False:
             yield
 

@@ -1,6 +1,6 @@
 name: astrbot_plugin_cn
 display_name: CNTIR查询
-desc: CNTIR查询 · 桃雾机器人 CN 平台查询插件（纯查询，自带业务内核，回复走 AstrBot 直连，不含群管）
-version: 1.6.4
+desc: CNTIR查询 · CN 平台数据查询插件（纯查询，图片卡片回复，自动推送喜报/公告/新闻/开服）
+version: 1.7.0
 author: 商洛
 repo: ""

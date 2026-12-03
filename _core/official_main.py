@@ -69,6 +69,7 @@ DATA_DIR = _resolve_data_dir()
 LOG_DIR = os.path.join(DATA_DIR, "logs")
 BIND_PATH = os.path.join(DATA_DIR, "bindings.json")
 MS_PATH = os.path.join(DATA_DIR, "milestone.json")
+PUSH_PATH = os.path.join(DATA_DIR, "push_state.json")
 
 
 def _migrate_legacy_data():
@@ -93,6 +94,7 @@ API_BASE = "https://cntir.ltchedui.com/api"
 UA = "Lutu-Bot/1.0"
 REFERER = "https://cntir.ltchedui.com/"
 SITE = "https://cntir.ltchedui.com"
+QQ_GROUP = "573384844"   # 官方交流群
 
 MAX_LEN = 1800           # 单条消息上限，超了截断
 CACHE_TTL = 60           # 接口缓存秒数
@@ -1762,7 +1764,7 @@ def render_milestone_card(stage, stats, period_word):
 
         d.rounded_rectangle([PAD, 90, PAD + 170, 158], radius=14, fill=(206, 44, 48))
         d.text((PAD + 34, 102), "喜 报", font=f_pill, fill=(255, 255, 255))
-        d.text((PAD + 196, 106), "桃雾机器人 · CN 平台公告", font=f_tag, fill=(150, 155, 165))
+        d.text((PAD + 196, 106), "CNTIR查询 · 平台公告", font=f_tag, fill=(150, 155, 165))
 
         d.text((PAD, 236), (period_word or "") + "传来喜讯", font=f_h1, fill=(246, 247, 250))
         d.text((PAD, 316), "CNTIR 平台注册人数已突破", font=f_h2, fill=(208, 212, 222))
@@ -1786,7 +1788,10 @@ def render_milestone_card(stage, stats, period_word):
         for i, (lab, val) in enumerate(items):
             x = PAD + i * colw
             d.text((x, y), lab, font=f_lab, fill=(150, 158, 172))
-            d.text((x, y + 46), val, font=f_val, fill=(246, 248, 252))
+            fv = f_val
+            while _txt_w(d, val, fv) > colw - 14 and fv.size > 26:
+                fv = _font(fv.size - 4, True)
+            d.text((x, y + 46), val, font=fv, fill=(246, 248, 252))
         y += 140
 
         d.text((PAD, y), "感谢语：", font=f_head, fill=(246, 247, 250))
@@ -1798,13 +1803,17 @@ def render_milestone_card(stage, stats, period_word):
             y += 26
 
         box_top = y + 6
-        box_h = 190
+        box_h = 250
         d.rounded_rectangle([PAD, box_top, W - PAD, box_top + box_h], radius=16,
                             fill=(23, 25, 32), outline=(58, 64, 80), width=2)
-        d.text((PAD + 34, box_top + 30), "还没有加入我们的 KOOK 频道？", font=_font(40, True), fill=(246, 247, 250))
-        d.text((PAD + 34, box_top + 100), "加入我们：", font=f_link, fill=(248, 250, 255))
-        lw = _txt_w(d, "加入我们：", f_link)
-        d.text((PAD + 34 + lw, box_top + 100), kook, font=f_link, fill=(86, 160, 255))
+        d.text((PAD + 34, box_top + 26), "还没有加入我们？", font=_font(40, True), fill=(246, 247, 250))
+        d.text((PAD + 34, box_top + 92), "QQ 交流群：", font=f_link, fill=(248, 250, 255))
+        lw2 = _txt_w(d, "QQ 交流群：", f_link)
+        d.text((PAD + 34 + lw2, box_top + 92), str(CFG.get("qq_group") or QQ_GROUP),
+               font=f_link, fill=(86, 205, 130))
+        d.text((PAD + 34, box_top + 162), "KOOK：", font=f_link, fill=(248, 250, 255))
+        lw = _txt_w(d, "KOOK：", f_link)
+        d.text((PAD + 34 + lw, box_top + 162), kook, font=f_link, fill=(86, 160, 255))
         y = box_top + box_h + 60
 
         d.text((W - PAD - _txt_w(d, "此致，", f_tag), y), "此致，", font=f_tag, fill=(200, 205, 216))
@@ -1816,7 +1825,7 @@ def render_milestone_card(stage, stats, period_word):
         name, ver, author, qqgroup = _card_meta()
         img2 = img.crop((0, 0, W, min(img_h, y + 50)))
         d2 = ImageDraw.Draw(img2)
-        d2.text((PAD, y + 10), "桃雾机器人 %s · 数据来源 cntir.ltchedui.com" % ver, font=f_small, fill=(132, 140, 154))
+        d2.text((PAD, y + 10), "CNTIR查询 %s · 数据来源 cntir.ltchedui.com" % ver, font=f_small, fill=(132, 140, 154))
         buf = io.BytesIO()
         img2.save(buf, "PNG", optimize=True)
         return buf.getvalue()
@@ -2174,42 +2183,51 @@ def fmt_rules(d):
     return clip("【服务器规则】\n" + body + "\n\n全文：" + SITE + "/rules", 1500)
 
 
+CFG_QQ_GROUP = QQ_GROUP
+
+
 HELP = """【CNTIR 查询机器人 · 指令表】
-（不加 / 也能用，@我 直接说就行）
+交流群 {} · 指令不用带 /，@我 也能用
 
 平台
-· 状态 / 统计 → 在线、注册、车队、里程总览
-· 服务器 → 开服名单与人数
+· 状态 → 总览：在线 / 注册 / 车队 / 里程
+· 服务器 → 开服名单与实时人数
 · 在线 → 在线人数与各服分布
-· 地图 → 联运实时地图链接
+· 地图 → 联运实时地图
+· 检测开服 → 与上次比对开服增减
 
 车队
 · 车队 → 车队列表（车队 2 翻页）
 · 车队排名 → 按人数排序
-· 车队详情 <ID> → 标语、成员、建队时间
-· 找队 <关键词> → 搜索车队
+· 车队详情 ID → 标语 / 成员 / 建队时间
+· 找队 关键词 → 搜索车队
+· 我的车队 → 自己所属车队档案
 
-活动与内容
-· 活动 / 活动详情 <ID>
-· 公告
-· 新闻 / 新闻 <序号>
-· 团队 → 官方职位分级（含配色）
+内容
+· 活动 → 联运活动列表
+· 活动详情 ID → 单个活动详情
+· 公告 → 平台公告
+· 新闻 → 新闻与开发日志
+· 新闻 序号 → 看某条正文
+· 团队 → 官方职位分级
 · 规则 → 服务器规则摘要
+· 更新 → 插件版本与平台更新
 
 玩家
-· 查询 <ID或名字> / 玩家 <ID或名字>
-· 绑定 <CN编号> → 以后直接发「我的」
-· 查询（光打「查询」） / 我的绑定 → 查自己档案
-· 我的车队 → 看自己所属车队档案（也可「我的车队 <车队名>」）
-· 解绑
+· 查询 ID或名字 → 玩家档案（也可只发 ID）
+· 绑定 CN编号 → 绑定后发「我的」
+· 我的 → 查自己的档案
+· 解绑 → 解除绑定
 
 工具
-· 计算 <算式> → 加减乘除、乘方
-· 签到 / 打卡 → 每日签到（连续天数）
+· 计算 算式 → 加减乘除 / 乘方
+· 签到 → 每日签到
 · 签到榜 → 累计签到排行
-· 运势 / 抽签 → 今日运势
+· 运势 → 今日运势
+· 喜报 → 生成一张测试喜报
+· 版本 → 插件版本与数据来源
 
-数据来源：{}""".format(SITE)
+数据来源：{}""".format(CFG_QQ_GROUP, SITE)
 
 
 # ============================ 注册人数里程碑喜报 ============================
@@ -2274,7 +2292,7 @@ def build_notice(users, base, stats=None):
     lines.append("愿各个车队兄弟越聚越多、跑得越来越远；")
     lines.append("愿 CNTIR 继续陪大家跑遍每一座城市，记录每一段真实里程。")
     lines.append("")
-    lines.append("交流群 / 反馈：{}".format(kook))
+    lines.append("QQ 交流群：{}　KOOK：{}".format(CFG.get("qq_group") or QQ_GROUP, kook))
     lines.append("此致")
     lines.append(sign)
     return clip("\n".join(lines))
@@ -2358,7 +2376,62 @@ async def handle(session, uid, text):
     if low in ("帮助", "help", "菜单", "指令", "menu", "?"):
         return HELP
     if low in ("版本", "version", "版本号"):
-        return "CNTIR查询机器人 %s · 纯 CN 查询插件 · 数据来自 cntir.ltchedui.com" % (CFG.get("version") or "")
+        return "CNTIR查询机器人 %s · 纯 CN 查询插件 · 数据来自 cntir.ltchedui.com · 交流群 %s" % (
+            CFG.get("version") or "", CFG.get("qq_group") or QQ_GROUP)
+
+    # ---- 喜报（测试出图） ----
+    if t in ("喜报", "喜报测试", "测试喜报", "喜报 测试"):
+        d = await api_get(session, "stats", ttl=30)
+        try:
+            users = int(d.get("users") or 0)
+        except Exception:
+            users = 0
+        if users <= 0:
+            return d.get("_error") or "统计接口没返回注册人数，稍后再试。"
+        step = int((CFG.get("milestone") or {}).get("step") or 50)
+        base = max(0, users - step)
+        LAST_MS.clear()
+        LAST_MS.update({"stage": users, "base": base, "stats": d or {}, "period": _period_word()})
+        log("喜报测试：按当前 {} 人出一张喜报卡".format(users))
+        return build_notice(users, base, d)
+
+    # ---- 检测开服（与上次比对） ----
+    if t in ("检测开服", "开服检测", "查开服", "开服状态"):
+        d = await api_get(session, "servers", ttl=15)
+        if "_error" in d:
+            return d["_error"]
+        items = d if isinstance(d, list) else (d or {}).get("items") or []
+        cur = len(items)
+        st = load_json(PUSH_PATH, {})
+        if not isinstance(st, dict):
+            st = {}
+        prev = st.get("servers_count")
+        st["servers_count"] = cur
+        save_json(PUSH_PATH, st)
+        head = "【开服检测】当前开服 {} 个".format(cur)
+        if prev is None:
+            head += "（已记下基线，下次有增减会提示）"
+        elif cur > int(prev):
+            head += "，比上次多开 {} 个".format(cur - int(prev))
+        elif cur < int(prev):
+            head += "，比上次少开 {} 个".format(int(prev) - cur)
+        else:
+            head += "（与上次持平）"
+        note_card("servers", d)
+        return head + "\n\n" + fmt_servers(d)
+
+    # ---- 更新日志 ----
+    if t in ("更新", "更新日志", "版本更新"):
+        d = await api_get(session, "news")
+        items = (d or {}).get("items") or []
+        dev = [x for x in items if x.get("category") == "devblog"] or items
+        note_card("news", d)
+        lines = ["【更新】CNTIR查询 %s · 平台更新 %d 条" % (CFG.get("version") or "", len(dev))]
+        for i, n in enumerate(dev[:6], 1):
+            lines.append("{}. {}　{}".format(i, n.get("title", "?"), ts(n.get("created"))))
+        lines.append("")
+        lines.append("交流群 {} · 全文 {}/news".format(CFG.get("qq_group") or QQ_GROUP, SITE))
+        return "\n".join(lines)
 
     # ---- 计算 ----
     m = re.match(r"^(计算|算一下|算|calc)\s*(.+)$", t, re.I)
@@ -2730,28 +2803,70 @@ def take_pending():
         return None
 
 
+async def _push_card(client, kind, data, text, tag=""):
+    """把一条消息按图片卡片推到所有目标群；返回成功群数。"""
+    note_card(kind, data)
+    ok = 0
+    for gid in push_targets():
+        try:
+            await client._send(gid, None, None, text, active=True)
+            ok += 1
+            log("%s推送成功 → 群 %s" % (tag or kind, gid[-6:]))
+        except Exception as e:
+            log("%s推送失败 → 群 %s：%s" % (tag or kind, gid[-6:], str(e)[:120]))
+    return ok
+
+
 async def bg_watch(client):
-    """后台每 10 分钟查一次注册人数：跨档就发喜报。
-    有主动消息权限就直接推到群里（不需要 msg_id），没权限就排队等下次群消息。"""
+    """后台每 10 分钟巡检：注册人数喜报 / 新公告 / 新闻更新 / 开服变化，
+    全部按图片卡片主动推送到群里；没主动消息权限就排队等下次群消息。"""
     await asyncio.sleep(30)
     while True:
         try:
+            st = load_json(PUSH_PATH, {})
+            if not isinstance(st, dict):
+                st = {}
             async with aiohttp.ClientSession() as session:
                 notice = await milestone_notice(session)
+                ann = await api_get(session, "announcements", ttl=60)
+                news = await api_get(session, "news", ttl=60)
+                srv = await api_get(session, "servers", ttl=60)
+
             if notice:
-                targets = push_targets()
-                ok = 0
-                if targets:
-                    for gid in targets:
-                        try:
-                            await client._send(gid, None, None, notice, active=True)
-                            ok += 1
-                            log("喜报主动推送成功 → 群 {}".format(gid[-6:]))
-                        except Exception as e:
-                            log("喜报主动推送失败 → 群 {}：{}".format(gid[-6:], str(e)[:120]))
-                if ok == 0:
+                if not await _push_card(client, "milestone", {}, notice, "喜报"):
                     save_pending(notice)
                     log("没有主动推送权限或没有群，喜报已排队，等下次群消息发出")
+
+            ai = ann if isinstance(ann, list) else (ann or {}).get("items") or []
+            top_ann = str(ai[0].get("id") or ai[0].get("created") or "") if ai else ""
+            if top_ann and st.get("ann") != top_ann:
+                if st.get("ann"):
+                    await _push_card(client, "ann", ann,
+                                     "【平台公告】有新公告，共 %d 条" % len(ai), "公告")
+                st["ann"] = top_ann
+
+            ni = (news or {}).get("items") or []
+            top_news = str(ni[0].get("id") or ni[0].get("created") or "") if ni else ""
+            if top_news and st.get("news") != top_news:
+                if st.get("news"):
+                    await _push_card(client, "news", news,
+                                     "【新闻】有新内容，共 %d 条" % int((news or {}).get("total") or len(ni)),
+                                     "新闻")
+                st["news"] = top_news
+
+            if "_error" not in (srv or {}):
+                si = srv if isinstance(srv, list) else (srv or {}).get("items") or []
+                cur = len(si)
+                if st.get("servers_count") is None:
+                    st["servers_count"] = cur
+                elif cur != int(st["servers_count"]):
+                    delta = cur - int(st["servers_count"])
+                    txt = "【开服变化】%s %d 个，现在共 %d 个\n\n%s" % (
+                        "新开" if delta > 0 else "关闭", abs(delta), cur, fmt_servers(srv))
+                    await _push_card(client, "servers", srv, txt, "开服")
+                    st["servers_count"] = cur
+
+            save_json(PUSH_PATH, st)
         except Exception:
             log("后台巡检出错：" + traceback.format_exc(limit=2))
         await asyncio.sleep(600)
@@ -2805,6 +2920,7 @@ def load_config():
     cfg.setdefault("prefix_free", True)
     cfg.setdefault("groups", [])
     cfg.setdefault("allow_all_groups", True)
+    cfg.setdefault("qq_group", QQ_GROUP)
     cfg.setdefault("milestone", {})
     cfg["milestone"].setdefault("enabled", True)
     cfg["milestone"].setdefault("step", 50)
