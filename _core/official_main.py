@@ -94,7 +94,7 @@ API_BASE = "https://cntir.ltchedui.com/api"
 UA = "Lutu-Bot/1.0"
 REFERER = "https://cntir.ltchedui.com/"
 SITE = "https://cntir.ltchedui.com"
-QQ_GROUP = "573384844"   # 官方交流群
+QQ_GROUP = "567883529"   # 官方交流群
 
 MAX_LEN = 1800           # 单条消息上限，超了截断
 CACHE_TTL = 60           # 接口缓存秒数
@@ -1583,7 +1583,7 @@ FOOT_TAG = "CNTIR"
 def _card_meta():
     ver = CFG.get("version") or "v1.0.0"
     author = CFG.get("author") or "鹿途-商洛"
-    qqgroup = CFG.get("qq_group") or "573384844"
+    qqgroup = CFG.get("qq_group") or "567883529"
     name = CFG.get("bot_name") or "CN联运查询插件"
     return name, ver, author, qqgroup
 
@@ -1729,109 +1729,216 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
         return None
 
 
+# 官网职位配色（来自 https://cntir.ltchedui.com/api/team）
+ROLE_COLORS = {
+    "站长": (239, 51, 64),
+    "附加团队经理": (104, 73, 162),
+    "支持团队经理": (225, 35, 105),
+    "活动经理": (21, 101, 192),
+    "游戏管理员": (215, 56, 45),
+    "附加团队": (103, 58, 183),
+    "见习支持": (255, 163, 194),
+    "活动团队": (30, 136, 229),
+}
+
+
+def role_color(name):
+    """按官网职位名取色；支持「见习支持 | 商洛」这种签名写法与英文名。"""
+    s = (name or "").split("|")[0].strip()
+    if s in ROLE_COLORS:
+        return ROLE_COLORS[s]
+    for k, v in ROLE_COLORS.items():
+        if k and (k in s or s in k):
+            return v
+    en = {"Owner": "站长", "Add-On Manager": "附加团队经理", "Support Team Manager": "支持团队经理",
+          "Event Manager": "活动经理", "Game Moderator": "游戏管理员", "Add-on": "附加团队",
+          "Support Trainee": "见习支持", "Event Team": "活动团队"}
+    for k, v in en.items():
+        if k.lower() in (name or "").lower():
+            return ROLE_COLORS[v]
+    return (200, 200, 200)
+
+
 def render_milestone_card(stage, stats, period_word):
-    """桃雾同款喜报卡：大红「喜报」+ 黄色大数字 + 四项数据 + 感谢语 + KOOK + 此致"""
+    """喜报卡：红金报头 + 金色大数字 + 数据格 + 感谢段 + 群/KOOK + 职位色落款"""
     if Image is None:
         return None
     try:
         ms = CFG.get("milestone") or {}
         kook = ms.get("kook_url") or "https://kook.vip/HRtP8J"
+        qq = str(CFG.get("qq_group") or QQ_GROUP)
         sign = ms.get("signature") or "见习支持 | 商洛"
+        role = sign.split("|")[0].strip()
+        who = sign.split("|")[-1].strip() if "|" in sign else ""
+        role_c = role_color(sign)
         thanks = ms.get("thanks_paragraphs") or [
-            "感谢各位近两个月来对 CNTIR 平台的信任与支持！感谢每一位车队负责人把伙伴们带到这里，"
-            "感谢运营组的朋友日夜守护服务器与数据，更感谢所有车友愿意把里程和故事留在这块平台上。"
-            "是你们的每一次加入，让这里真正成了一个大家庭。",
-            "愿每一位车友在新的一程里平安出行、路路顺畅，愿车队的兄弟姐妹越聚越多、跑得越来越远，"
-            "也愿 CNTIR 平台继续陪大家跑遍每一座城市、记录每一段真实里程。",
+            "感谢各位对 CNTIR 平台的信任与支持，感谢每一位车队负责人把伙伴们带到这里，"
+            "也感谢所有车友愿意把里程和故事留在这块平台上。",
+            "愿每一位车友平安出行、路路顺畅，愿各个车队越聚越多、跑得越来越远。",
         ]
-        W = 1080
-        PAD = 54
-        img_h = 1900
-        img = Image.new("RGB", (W, img_h), (16, 17, 22))
-        d = ImageDraw.Draw(img)
-        f_pill = _font(42, True)
-        f_tag = _font(36)
-        f_h1 = _font(58, True)
-        f_h2 = _font(44)
-        f_num = _font(150, True)
-        f_unit = _font(56)
-        f_lab = _font(32)
-        f_val = _font(44, True)
-        f_head = _font(44, True)
-        f_para = _font(38)
-        f_link = _font(38, True)
-        f_small = _font(32)
 
-        d.rounded_rectangle([PAD, 90, PAD + 170, 158], radius=14, fill=(206, 44, 48))
-        d.text((PAD + 34, 102), "喜 报", font=f_pill, fill=(255, 255, 255))
-        d.text((PAD + 196, 106), "CNTIR查询 · 平台公告", font=f_tag, fill=(150, 155, 165))
+        W = 1000
+        PAD = 48
+        inner = W - PAD * 2
 
-        d.text((PAD, 236), (period_word or "") + "传来喜讯", font=f_h1, fill=(246, 247, 250))
-        d.text((PAD, 316), "CNTIR 平台注册人数已突破", font=f_h2, fill=(208, 212, 222))
+        f_rib = _font(88, True)
+        f_sub = _font(27)
+        f_num = _font(168, True)
+        f_unit = _font(44, True)
+        f_cap = _font(26)
+        f_lab = _font(25)
+        f_val = _font(40, True)
+        f_sec = _font(32, True)
+        f_para = _font(30)
+        f_chip_l = _font(23)
+        f_chip_v = _font(31, True)
+        f_sign_r = _font(40, True)
+        f_sign_n = _font(44, True)
+        f_small = _font(22)
 
-        num = str(stage)
-        d.text((PAD - 6, 372), num, font=f_num, fill=(255, 214, 102))
-        nw = _txt_w(d, num, f_num)
-        d.text((PAD + nw + 6, 470), "人", font=f_unit, fill=(255, 214, 102))
-
-        y = 640
-        d.line([PAD, y, W - PAD, y], fill=(52, 56, 68), width=2)
-        y += 34
-
-        items = [
-            ("在线", str(stats.get("players_online", 0))),
-            ("车队", str(stats.get("vtcs", 0))),
-            ("服务器", str(stats.get("servers_online", stats.get("servers", 0)))),
-            ("累计里程", human_km(stats.get("distance_km", 0)) + " km"),
-        ]
-        colw = (W - PAD * 2) // 4
-        for i, (lab, val) in enumerate(items):
-            x = PAD + i * colw
-            d.text((x, y), lab, font=f_lab, fill=(150, 158, 172))
-            fv = f_val
-            while _txt_w(d, val, fv) > colw - 14 and fv.size > 26:
-                fv = _font(fv.size - 4, True)
-            d.text((x, y + 46), val, font=fv, fill=(246, 248, 252))
-        y += 140
-
-        d.text((PAD, y), "感谢语：", font=f_head, fill=(246, 247, 250))
-        y += 72
+        probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+        par_lines = []
         for para in thanks:
-            for ln in _fit_wrap(d, para, f_para, W - PAD * 2):
-                d.text((PAD, y), ln, font=f_para, fill=(222, 226, 236))
-                y += 60
-            y += 26
+            for ln in _fit_wrap(probe, para, f_para, inner - 56):
+                par_lines.append(ln)
+            par_lines.append("")
+        while par_lines and not par_lines[-1]:
+            par_lines.pop()
+        para_h = sum(46 if ln else 22 for ln in par_lines)
 
-        box_top = y + 6
-        box_h = 250
-        d.rounded_rectangle([PAD, box_top, W - PAD, box_top + box_h], radius=16,
-                            fill=(23, 25, 32), outline=(58, 64, 80), width=2)
-        d.text((PAD + 34, box_top + 26), "还没有加入我们？", font=_font(40, True), fill=(246, 247, 250))
-        d.text((PAD + 34, box_top + 92), "QQ 交流群：", font=f_link, fill=(248, 250, 255))
-        lw2 = _txt_w(d, "QQ 交流群：", f_link)
-        d.text((PAD + 34 + lw2, box_top + 92), str(CFG.get("qq_group") or QQ_GROUP),
-               font=f_link, fill=(86, 205, 130))
-        d.text((PAD + 34, box_top + 162), "KOOK：", font=f_link, fill=(248, 250, 255))
-        lw = _txt_w(d, "KOOK：", f_link)
-        d.text((PAD + 34 + lw, box_top + 162), kook, font=f_link, fill=(86, 160, 255))
-        y = box_top + box_h + 60
+        tiles = [
+            ("在线", str(stats.get("players_online", 0)), (79, 169, 194)),
+            ("车队", str(stats.get("vtcs", 0)), (216, 178, 106)),
+            ("服务器", str(stats.get("servers_online", stats.get("servers", 0))), (110, 158, 118)),
+            ("累计里程", human_km(stats.get("distance_km", 0)) + " km", (192, 109, 99)),
+        ]
 
-        d.text((W - PAD - _txt_w(d, "此致，", f_tag), y), "此致，", font=f_tag, fill=(200, 205, 216))
-        y += 54
-        f_sign = _font(56, True)
-        d.text((W - PAD - _txt_w(d, sign, f_sign), y), sign, font=f_sign, fill=(255, 255, 255))
-        y += 120
+        Y_RIB, H_RIB = 60, 126
+        Y_SUB = 214
+        Y_BASE = 452
+        Y_CAP = 478
+        Y_LINE = 532
+        Y_TILE, H_TILE = 566, 126
+        Y_SEC = 742
+        Y_PARA = 806
+        Y_CHIP = Y_PARA + para_h + 52
+        H_CHIP = 88
+        Y_SIGN = Y_CHIP + H_CHIP + 70
+        H = Y_SIGN + 160
 
-        name, ver, author, qqgroup = _card_meta()
-        img2 = img.crop((0, 0, W, min(img_h, y + 50)))
-        d2 = ImageDraw.Draw(img2)
-        d2.text((PAD, y + 10), "CNTIR查询 %s · 数据来源 cntir.ltchedui.com" % ver, font=f_small, fill=(132, 140, 154))
+        img = Image.new("RGB", (W, H), (10, 10, 12))
+        d = ImageDraw.Draw(img)
+
+        top_h = 620
+        for i in range(H):
+            t = min(1.0, i / float(top_h))
+            r = int(56 - 46 * t)
+            g = int(22 - 12 * t)
+            b = int(26 - 14 * t)
+            d.line([(0, i), (W, i)], fill=(r, g, b))
+        d = ImageDraw.Draw(img)
+
+        d.rectangle([0, 0, W, 6], fill=(216, 178, 106))
+        d.rectangle([0, H - 4, W, H], fill=(74, 62, 40))
+        for cx in (PAD, W - PAD - 34):
+            d.rectangle([cx, 34, cx + 34, 37], fill=(216, 178, 106))
+            d.rectangle([cx, 34, cx + 3, 68], fill=(216, 178, 106))
+
+        def ctext(y, s, font, fill):
+            d.text(((W - _txt_w(d, s, font)) / 2, y), s, font=font, fill=fill)
+
+        rib = "喜 报"
+        rib_w = _txt_w(d, rib, f_rib) + 108
+        rx = (W - rib_w) / 2
+        d.rounded_rectangle([rx, Y_RIB, rx + rib_w, Y_RIB + H_RIB], radius=18, fill=(190, 32, 38))
+        d.rounded_rectangle([rx + 6, Y_RIB + 6, rx + rib_w - 6, Y_RIB + H_RIB - 6],
+                            radius=13, outline=(255, 214, 102), width=3)
+        d.text((rx + 54, Y_RIB + 14), rib, font=f_rib, fill=(255, 248, 236))
+
+        ctext(Y_SUB, "%s · CNTIR 平台注册人数突破" % (period_word or ""), f_sub, (206, 194, 176))
+
+        num = "{:,}".format(int(stage or 0))
+        nb = d.textbbox((0, 0), num, font=f_num, anchor="ls")
+        nw = nb[2] - nb[0]
+        uw = _txt_w(d, "人", f_unit)
+        gap = 34
+        x_start = (W - (nw + gap + uw)) / 2
+        d.text((x_start - nb[0], Y_BASE), num, font=f_num, fill=(255, 205, 84), anchor="ls")
+        d.text((x_start + nw + gap, Y_BASE - 2), "人", font=f_unit, fill=(255, 226, 160), anchor="ls")
+        ctext(Y_CAP, "位车友已加入 CNTIR", f_cap, (172, 164, 152))
+
+        d.line([PAD + 130, Y_LINE, W - PAD - 130, Y_LINE], fill=(96, 80, 54), width=2)
+        d.polygon([(W / 2, Y_LINE - 7), (W / 2 + 7, Y_LINE), (W / 2, Y_LINE + 7), (W / 2 - 7, Y_LINE)],
+                  fill=(216, 178, 106))
+
+        gap = 14
+        tw = (inner - gap * 3) / 4
+        for i, (lab, val, color) in enumerate(tiles):
+            x = PAD + i * (tw + gap)
+            d.rounded_rectangle([x, Y_TILE, x + tw, Y_TILE + H_TILE], radius=14,
+                                fill=(25, 23, 28), outline=(54, 47, 44), width=1)
+            d.rounded_rectangle([x, Y_TILE, x + tw, Y_TILE + 5], radius=2, fill=color)
+            d.text((x + 18, Y_TILE + 25), lab, font=f_lab, fill=(156, 148, 140))
+            fv = f_val
+            while _txt_w(d, val, fv) > tw - 36 and fv.size > 22:
+                fv = _font(fv.size - 4, True)
+            d.text((x + 18, Y_TILE + 62), val, font=fv, fill=(244, 241, 236))
+
+        d.rounded_rectangle([PAD, Y_SEC - 3, PAD + 6, Y_SEC + 32], radius=3, fill=(216, 178, 106))
+        d.text((PAD + 22, Y_SEC), "感谢与期许", font=f_sec, fill=(244, 240, 232))
+        yy = Y_PARA
+        for ln in par_lines:
+            if not ln:
+                yy += 22
+                continue
+            d.text((PAD + 22, yy), ln, font=f_para, fill=(204, 200, 194))
+            yy += 46
+
+        def chip(x, label, value, fg, bg, border):
+            lw_ = _txt_w(d, label, f_chip_l)
+            vw_ = _txt_w(d, value, f_chip_v)
+            w_ = max(lw_, vw_) + 40
+            d.rounded_rectangle([x, Y_CHIP, x + w_, Y_CHIP + H_CHIP], radius=15,
+                                fill=bg, outline=border, width=2)
+            d.text((x + 20, Y_CHIP + 14), label, font=f_chip_l, fill=(150, 146, 140))
+            d.text((x + 20, Y_CHIP + 43), value, font=f_chip_v, fill=fg)
+            return w_
+
+        w1 = chip(PAD, "QQ 交流群", qq, (116, 218, 148), (22, 40, 30), (56, 118, 80))
+        chip(PAD + w1 + 16, "KOOK 频道", kook.replace("https://", ""),
+             (118, 178, 250), (20, 30, 46), (52, 94, 148))
+
+        xr = W - PAD
+        d.text((xr, Y_SIGN), "此致，", font=f_sub, fill=(148, 144, 138), anchor="ra")
+        y2 = Y_SIGN + 44
+        nw2 = _txt_w(d, who, f_sign_n)
+        rw = _txt_w(d, role, f_sign_r)
+        sep_w = _txt_w(d, " | ", f_sign_r)
+        dot = 9
+        total = dot * 2 + 10 + rw + sep_w + nw2
+        xa = xr - total
+        d.ellipse([xa, y2 + 20, xa + dot * 2, y2 + 20 + dot * 2], fill=role_c)
+        xr2 = xa + dot * 2 + 10
+        d.text((xr2, y2), role, font=f_sign_r, fill=role_c)
+        d.text((xr2 + rw, y2), " | ", font=f_sign_r, fill=(120, 116, 112))
+        d.text((xr2 + rw + sep_w, y2 - 2), who, font=f_sign_n, fill=(252, 250, 246))
+
+        name, ver, author, _q = _card_meta()
+        d.text((PAD, H - 44), "CNTIR查询 %s · 交流群 %s · cntir.ltchedui.com" % (ver, qq),
+               font=f_small, fill=(116, 112, 108))
+
         buf = io.BytesIO()
-        img2.save(buf, "PNG", optimize=True)
+        img.save(buf, "PNG", optimize=True)
         return buf.getvalue()
     except Exception:
         log("渲染喜报卡失败：" + traceback.format_exc(limit=2))
         return None
+
+
+
+
+
+
 
 
 # ------------------------ 通用文字卡（列表类回复的兜底） ------------------------

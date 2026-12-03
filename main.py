@@ -23,7 +23,7 @@ from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
-VERSION = "1.7.0"
+VERSION = "1.7.2"
 DISPLAY_NAME = "CNTIR查询"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -278,7 +278,7 @@ class CNBridgePlugin(Star):
         # 卡片落款：版本跟插件走，作者与交流群固定，避免内核 config.json 里的旧值
         _official.CFG["version"] = VERSION
         _official.CFG["author"] = "商洛"
-        _official.CFG.setdefault("qq_group", "573384844")
+        _official.CFG.setdefault("qq_group", "567883529")
         name = str(get("bot_name", "") or "").strip()
         if name:
             _official.CFG["bot_name"] = name
