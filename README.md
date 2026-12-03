@@ -5,7 +5,7 @@
 自带业务内核（`_core/`），换服务器不用再单独带 `official-cn` 目录。
 
 - 插件显示名：**CNTIR查询**
-- 插件版本：1.6.2
+- 插件版本：1.6.3
 - 内核版本：1.16.0
 - 适配：AstrBot 4.x（Python ≥ 3.12）
 - 依赖：`aiohttp`、`pillow`（AstrBot 自带）
@@ -139,8 +139,9 @@
 astrbot_plugin_cn/
 ├── main.py              # AstrBot 桥接层：25 条命令 + 事件翻译 + 配置注入
 ├── metadata.yaml        # 插件元数据（display_name: CNTIR查询）
+├── logo.png             # 插件图标（256×256，后台与管理市场卡片直接读它）
 ├── _conf_schema.json    # WebUI 配置表单
-├── VERSION              # 1.6.2
+├── VERSION              # 1.6.3
 ├── README.md            # 本文件
 └── _core/               # 自带业务内核
     ├── official_main.py # CNTIR 查询业务（文案、绘图、数据）
@@ -155,6 +156,12 @@ astrbot_plugin_cn/
 ---
 
 ## 八、更新记录
+
+**1.6.3**
+
+- 新增插件图标 `logo.png`（256×256，取自 CNTIR 官方客户端图标），AstrBot 后台插件卡片、
+  AstrBot Cloud 管理市场卡片都会显示，不再是默认占位图
+- README 目录结构、版本号同步；三处版本号同步 1.6.3
 
 **1.6.2**
 
