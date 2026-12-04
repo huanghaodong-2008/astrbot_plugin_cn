@@ -697,6 +697,28 @@ IMG_CACHE = os.path.join(os.path.dirname(PLUGIN_ROOT), "cn_img_cache")
 _IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 
+def _img_ext_of(body):
+    """按文件头魔数判断图片类型（图床返回的 Content-Type 不可信，实测给的是
+    application/x-www-form-urlencoded），识别不出就当作非图片丢弃。"""
+    try:
+        if not body or len(body) < 12:
+            return None
+        b = body[:16]
+        if b[:8] == b"\x89PNG\r\n\x1a\n":
+            return ".png"
+        if b[:3] == b"\xff\xd8\xff":
+            return ".jpg"
+        if b[:6] in (b"GIF87a", b"GIF89a"):
+            return ".gif"
+        if b[:4] == b"RIFF" and body[8:12] == b"WEBP":
+            return ".webp"
+        if b[:2] == b"BM":
+            return ".bmp"
+    except Exception:
+        pass
+    return None
+
+
 def _cache_read(kind, key):
     if not kind or key is None:
         return None
@@ -717,13 +739,11 @@ def _cache_write(kind, key, body, ctype):
     if not (kind and key and body):
         return
     c = (ctype or "").lower()
-    ext = ".png"
-    if "jpeg" in c or "jpg" in c:
+    ext = _img_ext_of(body) or ".png"
+    if ext == ".png" and ("jpeg" in c or "jpg" in c):
         ext = ".jpg"
-    elif "webp" in c:
+    elif ext == ".png" and "webp" in c:
         ext = ".webp"
-    elif "gif" in c:
-        ext = ".gif"
     try:
         d = os.path.join(IMG_CACHE, str(key))
         os.makedirs(d, exist_ok=True)
@@ -744,6 +764,8 @@ async def fetch_img(session, path, kind=None, key=None):
       卡片自动退回“昵称首字”圆形占位，不影响其它字段渲染。
       取到过一次就会写进 data/plugins/cn_img_cache/<玩家ID|车队ID>/avatar.png|cover.jpg，
       之后即使 CDN 再次不可用也直接用本地缓存，不再走网络。
+      注意：图床返回的 Content-Type 是 application/x-www-form-urlencoded（错误声明），
+      所以这里不信任响应头，改用文件头魔数（PNG/JPG/GIF/WEBP/BMP）判定是否真图片。
     """
     if not path:
         return _cache_read(kind, key)
@@ -764,7 +786,9 @@ async def fetch_img(session, path, kind=None, key=None):
                         continue
                     ctype = (r.headers.get("Content-Type") or "").lower()
                     body = await r.read()
-                    if not body or (ctype and "image" not in ctype and "octet" not in ctype):
+                    # 图床 Content-Type 不可信（实测 application/x-www-form-urlencoded），
+                    # 以文件头魔数为准；HTML/JSON 之类会被识别为 None 而丢弃，不污染缓存
+                    if not body or not _img_ext_of(body):
                         continue
                     _cache_write(kind, key, body, ctype)
                     return body
@@ -2128,8 +2152,21 @@ FOOT_SRC = "数据来自平台公开接口 · cntir.ltchedui.com"
 FOOT_TAG = "CNTIR"
 
 
+def _plugin_ver():
+    """卡面页脚的版本号：优先读插件 VERSION 文件，保证与实际版本一致"""
+    for rel in ("VERSION", os.path.join("_core", "VERSION")):
+        try:
+            with open(os.path.join(PLUGIN_ROOT, rel), "r", encoding="utf-8") as fh:
+                v = fh.read().strip()
+            if v:
+                return v if v[0] in "vV" else "v" + v
+        except Exception:
+            continue
+    return None
+
+
 def _card_meta():
-    ver = CFG.get("version") or "v1.0.0"
+    ver = _plugin_ver() or CFG.get("version") or "v1.0.0"
     author = CFG.get("author") or "鹿途-商洛"
     qqgroup = CFG.get("qq_group") or "567883529"
     name = CFG.get("bot_name") or "CN联运查询插件"
@@ -3178,7 +3215,7 @@ async def handle(session, uid, text):
                     ids.append(m)
         TEAM_AV.clear()
         for m in ids[:24]:
-            png = await fetch_img(session, m.get("avatar"), "avatar", m.get("id"))
+            png = await fetch_img(session, m.get("avatar"), "avatar", "u%s" % m.get("id"))
             if png:
                 TEAM_AV[str(m.get("id"))] = png
         note_card("team", d)
@@ -3676,7 +3713,7 @@ def build_client(cfg):
                     if fresh and LAST_CARD.get("kind") == "user" and text.startswith("【玩家档案】"):
                         try:
                             async with aiohttp.ClientSession() as _s3:
-                                _uid_k = data.get("id") or uid
+                                _uid_k = "u%s" % (data.get("id") or uid)
                                 av = await fetch_img(_s3, data.get("avatar"), "avatar", _uid_k)
                                 cv = await fetch_img(_s3, data.get("cover"), "cover", _uid_k)
                         except Exception:
@@ -3707,7 +3744,7 @@ def build_client(cfg):
                     elif fresh and LAST_CARD.get("kind") == "vtc" and text.startswith("【车队详情】"):
                         try:
                             async with aiohttp.ClientSession() as _s3:
-                                _vid = data.get("id")
+                                _vid = "v%s" % data.get("id")
                                 lg = await fetch_img(_s3, data.get("logo"), "logo", _vid)
                                 cv = await fetch_img(_s3, data.get("cover"), "cover", _vid)
                         except Exception:

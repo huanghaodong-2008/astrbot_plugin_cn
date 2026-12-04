@@ -3,7 +3,7 @@
 CNTIR（欧洲卡车模拟2 联机平台）数据查询插件。纯查询，不含群管，回复一律图片卡片。
 
 - 作者：商洛　·　交流群：**567883529**
-- 版本：1.9.3　·　数据来源：https://cntir.ltchedui.com
+- 版本：1.9.4　·　数据来源：https://cntir.ltchedui.com
 - 适配：AstrBot 4.x（aiocqhttp / OneBot11）
 
 ---
@@ -98,7 +98,7 @@ logs/bot.log       日志
 |---|---|
 | 发指令没反应 | 确认插件已启用、已重启；看 `logs/bot.log` 有没有 `[CN]` 行 |
 | 只回文字不出图 | 检查 `image_mode` 是否为 true；日志里有没有「图片发送失败」 |
-| 后台「功能帮助」没有 CNTIR查询 | 旧版本或没重启，重装 1.9.3 后重启 |
+| 后台「功能帮助」没有 CNTIR查询 | 旧版本或没重启，重装 1.9.4 后重启 |
 | 群里不 @ 就不理 | AstrBot 顶层 `wake_prefix` 改成 `[""]` |
 | 群管指令没反应 | 本插件不含群管，另装群管插件 |
 
@@ -112,7 +112,7 @@ astrbot_plugin_cn/
 ├── metadata.yaml        # 插件元数据
 ├── logo.png             # 插件图标
 ├── _conf_schema.json    # 配置表单
-├── VERSION              # 1.9.3
+├── VERSION              # 1.9.4
 ├── README.md
 └── _core/
     ├── official_main.py # 业务内核：文案、绘图、数据
@@ -124,6 +124,16 @@ astrbot_plugin_cn/
 ---
 
 ## 八、更新记录
+
+**1.9.4**
+
+- 头像 / 车队 LOGO / 封面图已全部恢复取图（CNTIR 图床已恢复）
+- 修复取图被误判为非图片：图床返回的 `Content-Type` 是 `application/x-www-form-urlencoded`，
+  旧逻辑见到非 image 类型就丢弃；现改为按文件头魔数（PNG/JPG/GIF/WEBP/BMP）判定
+- 头像与车队图缓存目录分离：玩家存 `cn_img_cache/u<ID>/`，车队存 `cn_img_cache/v<ID>/`，
+  避免 ID 相同互相覆盖
+- 卡面页脚版本号改为读取插件 `VERSION` 文件（原来固定读配置里的 `v1.0.0`）
+- 版本号四处同步 1.9.4
 
 **1.9.3**
 
