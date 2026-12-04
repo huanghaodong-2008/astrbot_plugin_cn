@@ -1427,7 +1427,8 @@ def vtc_level(v):
 
 
 def vtc_level_color(lv):
-    return {2: (216, 178, 106), 1: (79, 169, 194)}.get(lv, (150, 156, 168))
+    """认证等级配色：官方认证＝平台红，认证车队＝青，普通＝灰"""
+    return {2: (214, 60, 62), 1: (79, 169, 194)}.get(lv, (150, 156, 168))
 
 
 def render_vtc_card(v, logo=None, cover=None):
@@ -1603,9 +1604,9 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
                 d.text((W - PAD - f(16), bcy), _sani(str(right)), font=f_r,
                        fill=col or (150, 200, 255), anchor="rm")
             if tag:
-                # 认证徽章按等级配色：官方认证金、认证车队青，其余沿用默认红
+                # 认证徽章按等级配色：官方认证红、认证车队青，其余沿用默认红
                 if tag == "官方认证":
-                    _tf, _tb = (255, 214, 140), (120, 86, 30)
+                    _tf, _tb = (255, 138, 140), (176, 40, 44)
                 elif tag in ("认证", "认证车队"):
                     _tf, _tb = (150, 218, 228), (26, 78, 92)
                 else:
