@@ -527,6 +527,7 @@ except Exception:
 
 CARD_W = 920
 PAD = 34
+_SS = 1.55  # 高清超采样倍率（手机/电脑端 1:1 显示才清晰）
 
 
 def _wrap(draw, text, font, maxw):
@@ -555,63 +556,43 @@ def render_card(title, body):
     if Image is None:
         return None
     try:
-        f_title = _font(38, True)
-        f_text = _font(28)
+        S = _SS
+        W = int(CARD_W * S)
+        pad = int(PAD * S)
+        f_text = _font(int(28 * S), True)
         probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-        inner = CARD_W - PAD * 2
+        inner = W - pad * 2
         lines = _wrap(probe, body, f_text, inner)
-        lh = 44
-        head = 92
-        h = 14 + head + 20 + len(lines) * lh + PAD + 48
-        h = max(h, 260)
-        img = Image.new("RGB", (CARD_W, h), (12, 14, 20))
+        lh = int(44 * S)
+        head = int(92 * S)
+        h = int(14 * S) + head + int(20 * S) + len(lines) * lh + pad + int(48 * S)
+        h = max(h, int(260 * S))
+        img = Image.new("RGB", (W, h), (12, 14, 20))
         d = ImageDraw.Draw(img)
-        d.rounded_rectangle([12, 12, CARD_W - 12, h - 12], radius=26, fill=(25, 29, 42))
-        d.rounded_rectangle([12, 12, CARD_W - 12, 12 + head], radius=26, fill=(35, 41, 62))
-        d.rectangle([12, 12 + head - 26, CARD_W - 12, 12 + head], fill=(35, 41, 62))
-        d.rectangle([PAD, 12 + head - 6, PAD + 46, 12 + head - 2], fill=(124, 156, 255))
-        _lw = _paste_brand(img, PAD, 12 + 22, 34)
-        _tx = PAD + (_lw + 14 if _lw else 0)
-        d.text((_tx, 12 + 22 + 17), title,
-               font=_fit_title_font(d, title, 38, CARD_W - PAD - _tx - 150),
+        m = int(12 * S)
+        d.rounded_rectangle([m, m, W - m, h - m], radius=int(26 * S), fill=(25, 29, 42))
+        d.rounded_rectangle([m, m, W - m, m + head], radius=int(26 * S), fill=(35, 41, 62))
+        d.rectangle([m, m + head - int(26 * S), W - m, m + head], fill=(35, 41, 62))
+        d.rectangle([pad, m + head - int(6 * S), pad + int(46 * S), m + head - int(2 * S)], fill=(124, 156, 255))
+        _lw = _paste_brand(img, pad, m + int(22 * S), int(34 * S))
+        _tx = pad + (_lw + int(14 * S) if _lw else 0)
+        d.text((_tx, m + int(22 * S) + int(17 * S)), title,
+               font=_fit_title_font(d, title, int(38 * S), W - pad - _tx - int(150 * S)),
                fill=(255, 255, 255), anchor="lm")
-        d.text((CARD_W - PAD - 150, 12 + 34), "CNTIR · 商洛", font=_font(24), fill=(140, 156, 194))
-        y = 12 + head + 20
+        d.text((W - pad - int(150 * S), m + int(34 * S)), "CNTIR · 商洛", font=_font(int(24 * S)), fill=(140, 156, 194))
+        y = m + head + int(20 * S)
         for ln in lines:
-            d.text((PAD, y), ln, font=f_text, fill=(224, 230, 246))
+            d.text((pad, y), ln, font=f_text, fill=(224, 230, 246))
             y += lh
         if "数据来源" not in str(body):
-            d.text((PAD, h - 14 - 34), "数据来源 cntir.ltchedui.com", font=_font(21),
+            d.text((pad, h - int(14 * S) - int(34 * S)), "数据来源 cntir.ltchedui.com", font=_font(int(21 * S)),
                    fill=(170, 179, 194))
         buf = io.BytesIO()
-        img.save(buf, "PNG", compress_level=1)
+        img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
     except Exception:
         log("渲染卡片失败：" + traceback.format_exc(limit=2))
         return None
-
-
-_app_tok = {"v": None, "exp": 0}
-_seq = {"n": 0}
-
-
-async def app_token(session):
-    if _app_tok["v"] and time.time() < _app_tok["exp"] - 60:
-        return _app_tok["v"]
-    url = "https://bots.qq.com/app/getAppAccessToken"
-    payload = {"appId": str(CFG.get("appid")), "clientSecret": CFG.get("secret")}
-    async with session.post(url, json=payload, timeout=aiohttp.ClientTimeout(total=15)) as r:
-        data = await r.json(content_type=None)
-    tok = (data or {}).get("access_token")
-    if not tok:
-        raise RuntimeError("取 token 失败 " + str(data)[:120])
-    try:
-        _app_tok["exp"] = time.time() + int((data or {}).get("expires_in", 7200))
-    except Exception:
-        _app_tok["exp"] = time.time() + 7200
-    _app_tok["v"] = tok
-    return tok
-
 
 
 def _clean_card(png):
@@ -873,28 +854,28 @@ def _contain_img(data, w, h):
         return None
 
 
-def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val):
-    pad = 26
-    row_h = 64
-    head_h = 66
-    h = pad + head_h + len(rows) * row_h + pad + 2
-    img = Image.new("RGB", (x0 and 1 or 1, 1), (0, 0, 0))
+def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val, s=1.0):
+    pad = int(26 * s)
+    row_h = int(64 * s)
+    head_h = int(66 * s)
+    h = pad + head_h + len(rows) * row_h + pad + int(2 * s)
     img = Image.new("RGB", (x1 - x0, h), (0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, x1 - x0 - 1, h - 1], radius=14, fill=(24, 27, 35), outline=(38, 43, 54), width=1)
-    d.rounded_rectangle([9, 16, 12, h - 17], radius=2, fill=color)
-    d.text((26, 12), title, font=f_sec, fill=(244, 247, 252))
-    y = pad + head_h - 6
+    d.rounded_rectangle([0, 0, x1 - x0 - 1, h - 1], radius=int(14 * s), fill=(24, 27, 35),
+                        outline=(38, 43, 54), width=max(1, int(round(s))))
+    d.rounded_rectangle([int(9 * s), int(16 * s), int(12 * s), h - int(17 * s)], radius=int(2 * s), fill=color)
+    d.text((int(26 * s), int(12 * s)), title, font=f_sec, fill=(244, 247, 252))
+    y = pad + head_h - int(6 * s)
     for lab, val, vcol in rows:
-        d.text((26, y), _sani(lab), font=f_lab, fill=(216, 223, 234))
+        d.text((int(26 * s), y), _sani(lab), font=f_lab, fill=(216, 223, 234))
         if val:
             val = _sani(val)
-            max_vw = x1 - x0 - 26 - 226
+            max_vw = x1 - x0 - int(26 * s) - int(226 * s)
             if _txt_w(d, val, f_val) > max_vw:
-                d.text((26, y + row_h - 6), val, font=_font(26, True), fill=vcol or (250, 252, 255))
+                d.text((int(26 * s), y + row_h - int(6 * s)), val, font=_font(int(26 * s), True), fill=vcol or (250, 252, 255))
             else:
                 vw = _txt_w(d, val, f_val)
-                d.text((x1 - x0 - 22 - vw, y), val, font=f_val, fill=vcol or (250, 252, 255))
+                d.text((x1 - x0 - int(22 * s) - vw, y), val, font=f_val, fill=vcol or (250, 252, 255))
         y += row_h
     return img
 
@@ -947,40 +928,42 @@ def _wrap_tile(draw, text, font, maxw, max_lines=2):
     return lines or [str(text)]
 
 
-def _stat_tile(w, h, color, value, unit, caption):
+def _stat_tile(w, h, color, value, unit, caption, s=1.0):
     img = Image.new("RGB", (w, h), (0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, w - 1, h - 1], radius=12, fill=(22, 25, 32), outline=(34, 39, 49), width=1)
-    d.rounded_rectangle([8, 14, 11, h - 15], radius=2, fill=color)
+    d.rounded_rectangle([0, 0, w - 1, h - 1], radius=int(12 * s), fill=(22, 25, 32),
+                        outline=(34, 39, 49), width=max(1, int(round(s))))
+    d.rounded_rectangle([int(8 * s), int(14 * s), int(11 * s), h - int(15 * s)], radius=int(2 * s), fill=color)
     v, u = str(value), (str(unit) if unit else "")
-    maxw = w - 42
-    size = 42
-    while size > 22:
-        f_v, f_u = _font(size, True), _font(max(16, size - 12))
-        if _txt_w(d, v, f_v) + (_txt_w(d, u, f_u) + 6 if u else 0) <= maxw:
+    maxw = w - int(42 * s)
+    size = 42.0 * s
+    while size > 22 * s:
+        f_v, f_u = _font(int(size), True), _font(max(int(16 * s), int(size - 12 * s)))
+        if _txt_w(d, v, f_v) + (_txt_w(d, u, f_u) + int(6 * s) if u else 0) <= maxw:
             break
-        size -= 3
-    f_v, f_u = _font(size, True), _font(max(16, size - 12))
-    if _txt_w(d, v, f_v) + (_txt_w(d, u, f_u) + 6 if u else 0) > maxw:
+        size -= 3 * s
+    f_v, f_u = _font(int(size), True), _font(max(int(16 * s), int(size - 12 * s)))
+    if _txt_w(d, v, f_v) + (_txt_w(d, u, f_u) + int(6 * s) if u else 0) > maxw:
         s2, lines = size, None
-        for s2 in (size, 19, 17, 15):
-            ff = _font(max(12, s2), True)
+        for s2 in (size, 19 * s, 17 * s, 15 * s):
+            ff = _font(max(int(12 * s), int(s2)), True)
             lines = _wrap_tile(d, v, ff, maxw, 2)
             if len(lines) <= 2:
                 break
         else:
-            s2 = 12
-            ff = _font(s2, True)
-            lines = _wrap_tile(d, v, ff, maxw, 2)
+            s2 = 12 * s
+        ff = _font(max(int(12 * s), int(s2)), True)
+        lines = _wrap_tile(d, v, ff, maxw, 2)
         lh = int(s2 * 1.25) + 2
-        y0 = 10 if len(lines) == 1 else 8
+        y0 = int(10 * s) if len(lines) == 1 else int(8 * s)
         for i, ln in enumerate(lines[:2]):
-            d.text((20, y0 + i * lh), ln, font=ff, fill=color)
+            d.text((int(20 * s), y0 + i * lh), ln, font=ff, fill=color)
     else:
-        d.text((20, 12 + (42 - size)), v, font=f_v, fill=color)
+        d.text((int(20 * s), int(12 * s) + int(42 * s - size)), v, font=f_v, fill=color)
         if u:
-            d.text((20 + _txt_w(d, v, f_v) + 6, 12 + (42 - size) + 17), u, font=f_u, fill=color)
-    d.text((20, h - 52), str(caption), font=_font(28, True), fill=(206, 213, 226))
+            d.text((int(20 * s) + _txt_w(d, v, f_v) + int(6 * s),
+                    int(12 * s) + int(42 * s - size) + int(17 * s)), u, font=f_u, fill=color)
+    d.text((int(20 * s), h - int(52 * s)), str(caption), font=_font(int(28 * s), True), fill=(206, 213, 226))
     return img
 
 
@@ -1029,44 +1012,46 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
     if Image is None:
         return None
     try:
-        W = 760
-        PAD = 22
-        cover_h = 0 if brand_head else 176
+        S = _SS
+        f = lambda x: int(x * S)          # 几何尺寸统一高清倍率
+        W = f(760)
+        PAD = f(22)
+        cover_h = 0 if brand_head else f(176)
         if cover:
             try:
                 _ci = Image.open(io.BytesIO(cover))
-                cover_h = int(max(160, min(430, W * _ci.height / _ci.width)))
+                cover_h = int(max(f(160), min(f(430), W * _ci.height / _ci.width)))
             except Exception:
-                cover_h = 196
+                cover_h = f(196)
 
-        f_sec = _font(34, True)
-        f_lab = _font(30, True)
-        f_val = _font(31, True)
+        f_sec = _font(f(34), True)
+        f_lab = _font(f(30), True)
+        f_val = _font(f(31), True)
         sec_imgs = []
         for title_s, color, rows in sections:
-            im = _sec(W, PAD, W - PAD, title_s, color, rows, f_sec, f_lab, f_val)
+            im = _sec(W, PAD, W - PAD, title_s, color, rows, f_sec, f_lab, f_val, s=S)
             sec_imgs.append(im)
         if intro:
             intro = _clean_bio(intro)
-            f_in = _font(22)
+            f_in = _font(f(22))
             probe2 = ImageDraw.Draw(Image.new("RGB", (1, 1)))
-            tl = _fit_wrap(probe2, intro, f_in, W - PAD * 2 - 44)
+            tl = _fit_wrap(probe2, intro, f_in, W - PAD * 2 - f(44))
             if len(tl) > 30:
                 tl = tl[:29] + ["…（简介较长，已省略剩余内容，可在 CNTIR 主页查看完整简介）"]
                 if tl[-2][-1:] not in ("。", "！", "？", "…"):
                     tl[-2] = tl[-2] + "…"
-            ih = 24 + 54 + len(tl) * 38 + 16
+            ih = f(24) + f(54) + len(tl) * f(38) + f(16)
             im = Image.new("RGB", (W - PAD * 2, ih), (0, 0, 0))
             dd = ImageDraw.Draw(im)
-            dd.rounded_rectangle([0, 0, W - PAD * 2 - 1, ih - 1], radius=14, fill=(22, 25, 32))
-            dd.rounded_rectangle([0, 0, 6, ih - 1], radius=2, fill=(86, 144, 232))
-            dd.text((22, 12), "简介", font=f_sec, fill=(238, 241, 246))
-            yy = 24 + 48
+            dd.rounded_rectangle([0, 0, W - PAD * 2 - 1, ih - 1], radius=f(14), fill=(22, 25, 32))
+            dd.rounded_rectangle([0, 0, f(6), ih - 1], radius=f(2), fill=(86, 144, 232))
+            dd.text((f(22), f(12)), "简介", font=f_sec, fill=(238, 241, 246))
+            yy = f(24) + f(48)
             for ln in tl:
-                dd.text((22, yy), ln, font=f_in, fill=(206, 213, 224))
-                yy += 38
+                dd.text((f(22), yy), ln, font=f_in, fill=(206, 213, 224))
+                yy += f(38)
             sec_imgs.append(im)
-        h = cover_h + (468 if brand_head else 384) + sum(i.height + 14 for i in sec_imgs)
+        h = cover_h + f(468 if brand_head else 384) + sum(i.height + f(14) for i in sec_imgs)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
 
@@ -1094,44 +1079,44 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                 d.line([0, cover_h - 1, W, cover_h - 1], fill=(30, 34, 44))
 
         # 头像
-        ax, ay, r = PAD + 60, cover_h - 30, 50
+        ax, ay, r = PAD + f(60), cover_h - f(30), f(50)
         if brand_head:
-            _lx, _ly, _lh = PAD + 24, cover_h + 28, 54
+            _lx, _ly, _lh = PAD + f(24), cover_h + f(28), f(54)
             _lg_w = _paste_brand(img, _lx, _ly, _lh) or 0
-            _title_x = _lx + (_lg_w + 22 if _lg_w else 0)
+            _title_x = _lx + (_lg_w + f(22) if _lg_w else 0)
             _ty = _ly + _lh // 2
         else:
-            d.rounded_rectangle([ax - r - 5, ay - r - 5, ax + r + 5, ay + r + 5],
-                                radius=16, fill=(238, 241, 246))
-            av = _square_img(logo, r * 2, 10) if logo else None
+            d.rounded_rectangle([ax - r - f(5), ay - r - f(5), ax + r + f(5), ay + r + f(5)],
+                                radius=f(16), fill=(238, 241, 246))
+            av = _square_img(logo, r * 2, f(10)) if logo else None
             if av:
                 img.paste(av, (ax - r, ay - r), av)
             else:
-                t = _sani(logo_text or "?")[:1] or "?"
-                fc = _init_color(t)
+                t_ = _sani(logo_text or "?")[:1] or "?"
+                fc = _init_color(t_)
                 d.ellipse([ax - r, ay - r, ax + r, ay + r], fill=fc)
-                f_ch = _font(46, True)
-                twch = _txt_w(d, t, f_ch)
-                d.text((ax - twch / 2, ay - 30), t, font=f_ch, fill=(255, 255, 255))
-            _title_x = ax + r + 27
+                f_ch = _font(f(46), True)
+                twch = _txt_w(d, t_, f_ch)
+                d.text((ax - twch / 2, ay - f(30)), t_, font=f_ch, fill=(255, 255, 255))
+            _title_x = ax + r + f(27)
 
         if brand_head:
-            _ft = _fit_title_font(d, title, 42, W - _title_x - 300, 26)
-            d.text((_title_x + 1, _ty + 1), _sani(title), font=_ft, fill=(8, 9, 12), anchor="lm")
+            _ft = _fit_title_font(d, title, f(42), W - _title_x - f(300), f(26))
+            d.text((_title_x + f(1), _ty + f(1)), _sani(title), font=_ft, fill=(8, 9, 12), anchor="lm")
             d.text((_title_x, _ty), _sani(title), font=_ft, fill=(216, 178, 106), anchor="lm")
-            d.text((_title_x + 1, _ly + _lh + 22), _sani(subtitle), font=_font(26),
+            d.text((_title_x + f(1), _ly + _lh + f(22)), _sani(subtitle), font=_font(f(26)),
                    fill=(184, 192, 206), anchor="lm")
         else:
-            d.text((_title_x + 1, cover_h - 46), title, font=_font(41, True), fill=(8, 9, 12))
-            d.text((_title_x, cover_h - 47), _sani(title), font=_font(41, True), fill=(216, 178, 106))
-            d.text((_title_x + 2, cover_h + 4), _sani(subtitle), font=_font(28), fill=(188, 196, 210))
+            d.text((_title_x + f(1), cover_h - f(46)), title, font=_font(f(41), True), fill=(8, 9, 12))
+            d.text((_title_x, cover_h - f(47)), _sani(title), font=_font(f(41), True), fill=(216, 178, 106))
+            d.text((_title_x + f(2), cover_h + f(4)), _sani(subtitle), font=_font(f(28)), fill=(188, 196, 210))
 
         if pill:
-            f_p = _font(24, True)
-            SP, bw, pg, hh, pad = 1.0, 3, 12, 46, 19
+            f_p = _font(f(24), True)
+            SP, bw, pg, hh, pad = 1.0, f(3), f(12), f(46), f(19)
             txt = _sani(pill)
             tw = int(_sp_text_w(d, txt, f_p, SP))
-            pw = bw + pg + tw + pad * 2 - 8
+            pw = bw + pg + tw + pad * 2 - f(8)
             clear = Image.new("RGBA", (pw, hh), (0, 0, 0, 0))
             grad = Image.new("RGBA", (pw, hh))
             gp = grad.load()
@@ -1146,48 +1131,48 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             od = ImageDraw.Draw(ov)
             od.rounded_rectangle([0, 0, pw - 1, hh - 1], radius=hh // 2, outline=(255, 118, 124, 104), width=1)
             od.line([hh // 2, 1, pw - hh // 2, 1], fill=(255, 196, 196, 34), width=1)
-            od.rounded_rectangle([pad, hh // 2 - 9, pad + bw, hh // 2 + 9], radius=2, fill=(255, 90, 98, 232))
+            od.rounded_rectangle([pad, hh // 2 - f(9), pad + bw, hh // 2 + f(9)], radius=f(2), fill=(255, 90, 98, 232))
             _sp_text(od, pad + bw + pg, hh // 2, txt, f_p, (255, 150, 152, 255), SP)
-            img.paste(ov, (W - PAD - pw, (cover_h + 26 if brand_head else cover_h - 53)), ov)
+            img.paste(ov, (W - PAD - pw, (cover_h + f(26) if brand_head else cover_h - f(53))), ov)
         if status_pill:
             txt, col = status_pill
-            f_s = _font(23)
+            f_s = _font(f(23))
             SP2 = 0.8
             t2 = _sani(txt)
             tw2 = int(_sp_text_w(d, t2, f_s, SP2))
-            ph, dotx, tx = 44, 20, 32
-            pw2 = tx + tw2 + 19
+            ph, dotx, tx = f(44), f(20), f(32)
+            pw2 = tx + tw2 + f(19)
             ov2 = Image.new("RGBA", (pw2, ph), (0, 0, 0, 0))
             gd = ImageDraw.Draw(ov2)
             gd.rounded_rectangle([0, 0, pw2 - 1, ph - 1], radius=ph // 2,
                                  fill=(16, 18, 24, 212), outline=(255, 255, 255, 28), width=1)
-            gd.ellipse([dotx - 4, ph // 2 - 4, dotx + 4, ph // 2 + 4], fill=col + (235,))
+            gd.ellipse([dotx - f(4), ph // 2 - f(4), dotx + f(4), ph // 2 + f(4)], fill=col + (235,))
             _sp_text(gd, tx, ph // 2, t2, f_s, col + (255,), SP2)
-            img.paste(ov2, (W - PAD - pw2, (cover_h + 96 if brand_head else cover_h + 18)), ov2)
+            img.paste(ov2, (W - PAD - pw2, (cover_h + f(96) if brand_head else cover_h + f(18))), ov2)
 
         # 数据块
-        y = (cover_h + 168) if brand_head else (cover_h + 92)
+        y = (cover_h + f(168)) if brand_head else (cover_h + f(92))
         n = max(1, len(tiles))
-        gap = 12
+        gap = f(12)
         tw2 = (W - PAD * 2 - gap * (n - 1)) // n
         for i, (val, unit, cap, color) in enumerate(tiles):
-            img.paste(_stat_tile(tw2, 134, color, val, unit, cap), (PAD + i * (tw2 + gap), y))
-        y += 164 if brand_head else 148
+            img.paste(_stat_tile(tw2, f(134), color, val, unit, cap, s=S), (PAD + i * (tw2 + gap), y))
+        y += f(164) if brand_head else f(148)
 
         for im in sec_imgs:
             img.paste(im, (PAD, y))
-            y += im.height + 14
+            y += im.height + f(14)
 
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(24)
-        d.text((PAD, h - 80), "鹿途商洛研发 · cntir.ltchedui.com",
+        f_foot = _font(f(24))
+        d.text((PAD, h - f(80)), "鹿途商洛研发 · cntir.ltchedui.com",
                font=f_foot, fill=(174, 182, 196))
         rw = _txt_w(d, FOOT_TAG, f_foot)
-        d.text((W - PAD - rw, h - 78), FOOT_TAG, font=f_foot, fill=(160, 206, 255))
-        d.text((PAD, h - 42), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(190, 197, 210))
+        d.text((W - PAD - rw, h - f(78)), FOOT_TAG, font=f_foot, fill=(160, 206, 255))
+        d.text((PAD, h - f(42)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(190, 197, 210))
 
         buf = io.BytesIO()
-        img.save(buf, "PNG", compress_level=1)
+        img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
     except Exception:
         log("渲染档案卡失败：" + traceback.format_exc(limit=2))
