@@ -1933,7 +1933,7 @@ def render_milestone_card(stage, stats, period_word):
         d.text((xr2 + rw + sep_w, y2 - 2), who, font=f_sign_n, fill=role_c)
 
         name, ver, author, _q = _card_meta()
-        d.text((PAD, H - 44), "CNTIR查询 %s · 交流群 %s · cntir.ltchedui.com" % (ver, qq),
+        d.text((PAD, H - 44), "CNTIR查询 %s · cntir.ltchedui.com" % ver,
                font=f_small, fill=(116, 112, 108))
 
         buf = io.BytesIO()
@@ -1942,6 +1942,7 @@ def render_milestone_card(stage, stats, period_word):
     except Exception:
         log("渲染喜报卡失败：" + traceback.format_exc(limit=2))
         return None
+
 
 
 
