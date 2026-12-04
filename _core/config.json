@@ -1,0 +1,29 @@
+{
+  "appid": "",
+  "secret": "",
+  "bot_name": "CN联运查询插件",
+  "image_mode": true,
+  "prefixes": [
+    "/",
+    "!",
+    "！"
+  ],
+  "fleet": {
+    "max_single_report": 5000,
+    "vtc_id": 11325
+  },
+  "cntir": {
+    "ttl": 300,
+    "base": "https://cntir.ltchedui.com/api"
+  },
+  "prefix_free": true,
+  "groups": [],
+  "allow_all_groups": true,
+  "qq_group": "567883529",
+  "milestone": {
+    "enabled": true,
+    "step": 50,
+    "kook_url": "https://kook.vip/HRtP8J",
+    "signature": "见习支持 | 商洛"
+  }
+}
