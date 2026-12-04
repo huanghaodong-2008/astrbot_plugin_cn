@@ -3100,9 +3100,11 @@ except Exception:
 
 def load_config():
     cfg = load_json(CFG_PATH, None)
-    if not isinstance(cfg, dict):
-        print("[错误] 找不到 config.json，先在同目录建一个（见 README）。")
-        sys.exit(1)
+    first_run = not isinstance(cfg, dict)
+    if first_run:
+        # 安装包里不带 config.json（防止 appid/secret 外泄），首次启动自动补一份空配置。
+        # 这里绝不能 sys.exit：异常退出会让宿主进程被判定为“插件加载失败”。
+        cfg = {}
     cfg.setdefault("appid", "")
     cfg.setdefault("secret", "")
     cfg.setdefault("bot_name", "CN联运查询插件")
@@ -3120,6 +3122,12 @@ def load_config():
     cfg["milestone"].setdefault("kook_url", "https://kook.vip/HRtP8J")
     cfg["milestone"].setdefault("signature", "见习支持 | 商洛")
     CFG.update(cfg)
+    if first_run:
+        try:
+            save_json(CFG_PATH, cfg)
+            log("首次运行：已生成默认 config.json，请到插件配置里填 appid / secret")
+        except Exception:
+            log("生成默认 config.json 失败：" + traceback.format_exc(limit=2))
     return cfg
 
 
@@ -3300,9 +3308,9 @@ def main():
     if "--selftest" in sys.argv:
         asyncio.run(selftest())
         return
-    if not cfg["appid"] or not cfg["secret"]:
-        print("[错误] config.json 里 appid / secret 没填。")
-        sys.exit(1)
+    if not cfg.get("appid") or not cfg.get("secret"):
+        log("[错误] config.json 里 appid / secret 没填，QQ 直连能力暂不可用（查询卡片不受影响）")
+        return
     global API_BASE, CACHE_TTL
     cntir_cfg = cfg.get("cntir") or {}
     if cntir_cfg.get("base"):

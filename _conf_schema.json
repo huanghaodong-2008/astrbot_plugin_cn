@@ -1,4 +1,14 @@
 {
+  "appid": {
+    "type": "string",
+    "description": "QQ 机器人 AppID（botpy）。留空则只能出查询卡片，不能主动发群消息",
+    "default": ""
+  },
+  "secret": {
+    "type": "string",
+    "description": "QQ 机器人 Secret（botpy）。填了才会自动连 QQ 发消息；升级插件不会丢",
+    "default": ""
+  },
   "http_api": {
     "type": "string",
     "description": "OneBot11 HTTP 接口地址（发消息用）。LLBot 默认 http://127.0.0.1:3000；LLBot Desktop/PMHQ 常见 http://127.0.0.1:13000",

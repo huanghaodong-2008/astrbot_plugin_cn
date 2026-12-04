@@ -23,7 +23,7 @@ from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
-VERSION = "1.7.7"
+VERSION = "1.7.8"
 DISPLAY_NAME = "CNTIR查询"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -314,8 +314,39 @@ class CNBridgePlugin(Star):
             _shim.ONEBOT_API,
         )
 
+    def _seed_config(self):
+        """把 WebUI 面板里填的 appid / secret 落到 _core/config.json。
+
+        面板升级插件时 AstrBot 会整目录替换，_core/config.json 不进包、必然丢失，
+        所以这里每次启动都把面板值补回去，避免升级后机器人发不出消息。
+        """
+        c = self.cfg or {}
+        get = c.get if hasattr(c, "get") else (lambda k, d=None: d)
+        apid = str(get("appid", "") or "").strip()
+        sec = str(get("secret", "") or "").strip()
+        if not (apid or sec):
+            return
+        try:
+            cur = _official.load_json(_official.CFG_PATH, {})
+            if not isinstance(cur, dict):
+                cur = {}
+            changed = False
+            if apid and cur.get("appid") != apid:
+                cur["appid"] = apid
+                changed = True
+            if sec and cur.get("secret") != sec:
+                cur["secret"] = sec
+                changed = True
+            if changed:
+                _official.ensure_dirs()
+                _official.save_json(_official.CFG_PATH, cur)
+                logger.info("[CN] 已把面板里的 appid / secret 写入本地配置")
+        except Exception:
+            logger.warning("[CN] 写入 appid / secret 失败\n" + traceback.format_exc(limit=2))
+
     async def initialize(self):
         try:
+            self._seed_config()
             _boot()
             self._apply_config()
             self._ready = True
