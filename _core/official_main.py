@@ -502,21 +502,25 @@ def _font(size, bold=False):
     return f
 
 
-# ---- 小字号增实：<=26px 的文字自动加 1px 同色描边，避免细笔画发虚 ----
+# ---- 小字号增实（1.8.5 起默认关闭）----
+# 1px 同色描边会把细笔画的内部空隙填掉，屏幕上反而糊；这里保留开关，需要时再开。
+_TEXT_STROKE_STRONG = False
 try:
     _orig_text_draw = ImageDraw.ImageDraw.text
 
-    def _text_strong(self, xy, text, *args, **kwargs):
-        f = kwargs.get("font")
-        fill = kwargs.get("fill")
-        if (f is not None and 16 <= getattr(f, "size", 99) <= 34
-                and "stroke_width" not in kwargs
-                and isinstance(fill, (tuple, list))):
-            kwargs["stroke_width"] = 1
-            kwargs["stroke_fill"] = fill
-        return _orig_text_draw(self, xy, text, *args, **kwargs)
+    if _TEXT_STROKE_STRONG:
 
-    ImageDraw.ImageDraw.text = _text_strong
+        def _text_strong(self, xy, text, *args, **kwargs):
+            f = kwargs.get("font")
+            fill = kwargs.get("fill")
+            if (f is not None and 16 <= getattr(f, "size", 99) <= 34
+                    and "stroke_width" not in kwargs
+                    and isinstance(fill, (tuple, list))):
+                kwargs["stroke_width"] = 1
+                kwargs["stroke_fill"] = fill
+            return _orig_text_draw(self, xy, text, *args, **kwargs)
+
+        ImageDraw.ImageDraw.text = _text_strong
 except Exception:
     pass
 
