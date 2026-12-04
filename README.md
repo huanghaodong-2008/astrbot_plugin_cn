@@ -3,7 +3,7 @@
 CNTIR（欧洲卡车模拟2 联机平台）数据查询插件。纯查询，不含群管，回复一律图片卡片。
 
 - 作者：商洛　·　交流群：**567883529**
-- 版本：1.9.4　·　数据来源：https://cntir.ltchedui.com
+- 版本：1.9.5　·　数据来源：https://cntir.ltchedui.com
 - 适配：AstrBot 4.x（aiocqhttp / OneBot11）
 
 ---
@@ -98,7 +98,7 @@ logs/bot.log       日志
 |---|---|
 | 发指令没反应 | 确认插件已启用、已重启；看 `logs/bot.log` 有没有 `[CN]` 行 |
 | 只回文字不出图 | 检查 `image_mode` 是否为 true；日志里有没有「图片发送失败」 |
-| 后台「功能帮助」没有 CNTIR查询 | 旧版本或没重启，重装 1.9.4 后重启 |
+| 后台「功能帮助」没有 CNTIR查询 | 旧版本或没重启，重装 1.9.5 后重启 |
 | 群里不 @ 就不理 | AstrBot 顶层 `wake_prefix` 改成 `[""]` |
 | 群管指令没反应 | 本插件不含群管，另装群管插件 |
 
@@ -112,7 +112,7 @@ astrbot_plugin_cn/
 ├── metadata.yaml        # 插件元数据
 ├── logo.png             # 插件图标
 ├── _conf_schema.json    # 配置表单
-├── VERSION              # 1.9.4
+├── VERSION              # 1.9.5
 ├── README.md
 └── _core/
     ├── official_main.py # 业务内核：文案、绘图、数据
@@ -124,6 +124,16 @@ astrbot_plugin_cn/
 ---
 
 ## 八、更新记录
+
+**1.9.5**
+
+- 字体全局收敛为一套：所有卡片只认 Noto Sans CJK SC（粗体走 Noto Bold），
+  删掉了 msyh / simhei / simsun / PingFang / STHeiti / wqy / uming 等多路候选，
+  不再出现「同一套模板在不同卡片/不同系统上换脸」
+- 所有卡片页脚统一字号与配色（`FOOT_PT=22` / `FOOT_COLOR`）：列表、公告、总览、车队档案、
+  团队职位、行卡、菜单卡按各自画布宽度等比换算，页脚观感一致
+- 玩家档案 / 车队档案：左上头像方形底板与标题做垂直中心对齐（实测中心误差 0px）
+- 版本号四处同步 1.9.5
 
 **1.9.4**
 

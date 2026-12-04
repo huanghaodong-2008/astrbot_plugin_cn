@@ -454,25 +454,22 @@ def _font(size, bold=False):
     if key in _FONT_CACHE:
         return _FONT_CACHE[key]
     f = None
-    # 1) Windows / macOS 常见中文字体（显式路径优先）
-    cands = []
-    if bold:
-        cands.append(r"C:\Windows\Fonts\msyhbd.ttc")
-    cands += [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf",
-              r"C:\Windows\Fonts\simsun.ttc",
-              "/System/Library/Fonts/PingFang.ttc",
-              "/System/Library/Fonts/STHeiti Medium.ttc"]
-    for c in cands:
-        try:
-            f = ImageFont.truetype(c, size)
+    # 1) 全局唯一字体族：Noto Sans CJK SC（常规 / 粗体各一份）——所有卡片共用一套字形，
+    #    不再按平台到处兜底换脸（1.9.5 起：删掉 msyh/simhei/simsun/PingFang/STHeiti/wqy/uming 等多路候选）
+    for c in (("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc" if bold
+               else "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+              "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"):
+        for idx in (2, 1, 0):
+            try:
+                f = ImageFont.truetype(c, size, index=idx)
+                break
+            except Exception:
+                f = None
+        if f is not None:
             break
-        except Exception:
-            continue
-    # 2) Linux / macOS：交给 fontconfig 找中文字体（ttc 必须带正确索引，否则拿不到简体字形）
+    # 2) fontconfig 兜底：同一字体族（ttc 必须带正确索引，否则拿不到简体字形）
     if f is None:
-        fams = ["Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC",
-                "WenQuanYi Micro Hei", "Microsoft YaHei", "sans-serif:lang=zh-cn"]
-        for fam in fams:
+        for fam in ("Noto Sans CJK SC", "Noto Sans SC"):
             q = fam + (":weight=bold" if bold else "")
             p, idx = _fc_match(q)
             if not p:
@@ -482,20 +479,14 @@ def _font(size, bold=False):
                 break
             except Exception:
                 f = None
-    # 3) 固定路径兜底（Debian / Ubuntu 常见位置）
+    # 3) 极端兜底（Windows 侧没装 Noto 时）：仅保留一个同族替身，维持字重语义
     if f is None:
-        for c in ["/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-                  "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-                  "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-                  "/usr/share/fonts/truetype/arphic/uming.ttc"]:
-            for idx in (2, 1, 0):
-                try:
-                    f = ImageFont.truetype(c, size, index=idx)
-                    break
-                except Exception:
-                    f = None
-            if f is not None:
+        for c in (r"C:\Windows\Fonts\msyhbd.ttc" if bold else r"C:\Windows\Fonts\msyh.ttc",):
+            try:
+                f = ImageFont.truetype(c, size)
                 break
+            except Exception:
+                f = None
     if f is None:
         f = ImageFont.load_default()
     _FONT_CACHE[key] = f
@@ -524,6 +515,10 @@ try:
 except Exception:
     pass
 
+
+FOOT_PT = 22          # 所有卡片页脚统一字号（乘以 _SS 后 ≈34px）
+FOOT_PX_MENU = 29     # 菜单卡（1000 宽，非超采样）页脚字号（按 1000/1178 等比）
+FOOT_COLOR = (152, 160, 175)   # 所有卡片页脚统一色
 
 CARD_W = 920
 PAD = 34
@@ -1221,9 +1216,13 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             d.text((_title_x + f(1), _ly + _lh + f(22)), _sani(subtitle), font=_font(f(26)),
                    fill=(184, 192, 206), anchor="lm")
         else:
-            d.text((_title_x + f(1), cover_h - f(46)), title, font=_font(f(41), True), fill=(8, 9, 12))
-            d.text((_title_x, cover_h - f(47)), _sani(title), font=_font(f(41), True), fill=(216, 178, 106))
-            d.text((_title_x + f(2), cover_h + f(4)), _sani(subtitle), font=_font(f(28)), fill=(188, 196, 210))
+            # 头像方形底板与标题垂直中心对齐：anchor="lm" 按 ascent/descent 居中，
+            # CJK 墨迹天生偏下，故整体上移 f(3) 做光学补偿（实测误差 ≤1px）
+            _tcy = ay - f(3)
+            d.text((_title_x + f(1), _tcy + f(1)), title, font=_font(f(41), True), fill=(8, 9, 12), anchor="lm")
+            d.text((_title_x, _tcy), _sani(title), font=_font(f(41), True), fill=(216, 178, 106), anchor="lm")
+            d.text((_title_x + f(2), _tcy + f(32)), _sani(subtitle), font=_font(f(28)),
+                   fill=(188, 196, 210), anchor="lm")
 
         if pill:
             f_p = _font(f(24), True)
@@ -1278,12 +1277,12 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             y += im.height + f(14)
 
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(f(24))
+        f_foot = _font(f(FOOT_PT))
         d.text((PAD, h - f(80)), "鹿途商洛研发 · cntir.ltchedui.com",
-               font=f_foot, fill=(174, 182, 196))
+               font=f_foot, fill=FOOT_COLOR)
         rw = _txt_w(d, FOOT_TAG, f_foot)
         d.text((W - PAD - rw, h - f(78)), FOOT_TAG, font=f_foot, fill=(160, 206, 255))
-        d.text((PAD, h - f(42)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(190, 197, 210))
+        d.text((PAD, h - f(42)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=FOOT_COLOR)
 
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
@@ -1570,9 +1569,9 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
         if note:
             d.text((PAD + f(4), y + f(4)), note, font=f_note, fill=(128, 134, 146))
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(f(21))
-        d.text((PAD, h - f(66)), "鹿途商洛研发 · 数据来自平台公开接口 · %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
-        d.text((PAD, h - f(30)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(f(FOOT_PT))
+        d.text((PAD, h - f(66)), "鹿途商洛研发 · 数据来自平台公开接口 · %s" % _now_txt(), font=f_foot, fill=FOOT_COLOR)
+        d.text((PAD, h - f(30)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=FOOT_COLOR)
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
@@ -1674,9 +1673,9 @@ def render_ann(d):
                 d.text((PAD + f(22), yy + f(4)), "详情：" + url[:64], font=f_time, fill=(120, 200, 255))
             y += bh + f(12)
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(f(21))
-        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自平台公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
-        d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(f(FOOT_PT))
+        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自平台公开接口 · cntir.ltchedui.com", font=f_foot, fill=FOOT_COLOR)
+        d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=FOOT_COLOR)
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
@@ -1714,7 +1713,7 @@ def render_team(d, avatars=None):
         f_nm = _font(26 * S, True)
         f_tag = _font(18 * S)
         f_since = _font(15 * S)
-        f_foot = _font(19 * S)
+        f_foot = _font(22 * S)
         AV, CH, GX, GY = 64, 96, 12, 12
         CW = (W - PAD * 2 - GX) // 2
         blocks = []
@@ -1864,9 +1863,9 @@ def render_stats_card(st):
             img.paste(im, (PAD, y))
             y += im.height + f(14)
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(f(21))
-        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自平台公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
-        d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(f(FOOT_PT))
+        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自平台公开接口 · cntir.ltchedui.com", font=f_foot, fill=FOOT_COLOR)
+        d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=FOOT_COLOR)
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
@@ -1976,9 +1975,9 @@ def render_menu_card(help_text):
             y += 10
 
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(20)
-        d.text((PAD, h - 74), "鹿途商洛研发 · 发「菜单」查看全部功能 %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
-        d.text((PAD, h - 42), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(FOOT_PX_MENU)
+        d.text((PAD, h - 74), "鹿途商洛研发 · 发「菜单」查看全部功能 %s" % _now_txt(), font=f_foot, fill=FOOT_COLOR)
+        d.text((PAD, h - 42), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=FOOT_COLOR)
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
         return buf.getvalue()
@@ -2261,7 +2260,7 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
         f_sub = _font(32)
         f_lab = _font(36)
         f_val = _font(38, True)
-        f_foot = _font(30)
+        f_foot = _font(38)   # 1400 宽行卡，字号按比例对齐其它卡页脚
         f_body = _font(36)
 
         # 左上角统一 CNTIR logo（原来的彩色圆 + 单字徽章已去掉）
@@ -2306,8 +2305,8 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
 
         name, ver, author, qqgroup = _card_meta()
         fy = H - M - foot_h + 22
-        d.text((card_x0 + PAD, fy), "%s · 数据来自平台公开接口  %s" % (name, _now_txt()), font=f_foot, fill=(168, 176, 190))
-        d.text((card_x0 + PAD, fy + 46), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(168, 176, 190))
+        d.text((card_x0 + PAD, fy), "%s · 数据来自平台公开接口  %s" % (name, _now_txt()), font=f_foot, fill=FOOT_COLOR)
+        d.text((card_x0 + PAD, fy + 52), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=FOOT_COLOR)
 
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
