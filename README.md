@@ -3,7 +3,7 @@
 CNTIR（欧洲卡车模拟2 联机平台）数据查询插件。纯查询，不含群管，回复一律图片卡片。
 
 - 作者：商洛　·　交流群：**567883529**
-- 版本：1.9.0　·　数据来源：https://cntir.ltchedui.com
+- 版本：1.9.1　·　数据来源：https://cntir.ltchedui.com
 - 适配：AstrBot 4.x（aiocqhttp / OneBot11）
 
 ---
@@ -88,7 +88,7 @@ logs/bot.log       日志
 |---|---|
 | 发指令没反应 | 确认插件已启用、已重启；看 `logs/bot.log` 有没有 `[CN]` 行 |
 | 只回文字不出图 | 检查 `image_mode` 是否为 true；日志里有没有「图片发送失败」 |
-| 后台「功能帮助」没有 CNTIR查询 | 旧版本或没重启，重装 1.9.0 后重启 |
+| 后台「功能帮助」没有 CNTIR查询 | 旧版本或没重启，重装 1.9.1 后重启 |
 | 群里不 @ 就不理 | AstrBot 顶层 `wake_prefix` 改成 `[""]` |
 | 群管指令没反应 | 本插件不含群管，另装群管插件 |
 
@@ -102,7 +102,7 @@ astrbot_plugin_cn/
 ├── metadata.yaml        # 插件元数据
 ├── logo.png             # 插件图标
 ├── _conf_schema.json    # 配置表单
-├── VERSION              # 1.9.0
+├── VERSION              # 1.9.1
 ├── README.md
 └── _core/
     ├── official_main.py # 业务内核：文案、绘图、数据
@@ -115,10 +115,10 @@ astrbot_plugin_cn/
 
 ## 八、更新记录
 
-**1.9.0**
+**1.9.1**
 
 - 喜报卡底部页脚去掉交流群
-- 版本号三处同步 1.9.0
+- 版本号三处同步 1.9.1
 
 **1.7.3**
 

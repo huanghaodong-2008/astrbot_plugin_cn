@@ -1058,7 +1058,9 @@ def _clean_bio(text):
             ln = ln.replace("|", " ")
             if ln.startswith(">"):
                 ln = ln.lstrip(">").strip()
+            ln = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", ln)
             ln = re.sub(r"\[(.+?)\]\((.+?)\)", r"\1", ln)
+            ln = re.sub(r"<[^>]{1,40}>", "", ln)
             ln = re.sub(r"^[-*+]\s+", "· ", ln)
             ln = re.sub(r"\s{2,}", " ", ln)
             ln = _sani(ln)
