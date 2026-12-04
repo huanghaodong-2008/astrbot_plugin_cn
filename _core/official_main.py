@@ -205,6 +205,25 @@ def _font(size, bold=False):
     return f
 
 
+# ---- 小字号增实：<=26px 的文字自动加 1px 同色描边，避免细笔画发虚 ----
+try:
+    _orig_text_draw = ImageDraw.ImageDraw.text
+
+    def _text_strong(self, xy, text, *args, **kwargs):
+        f = kwargs.get("font")
+        fill = kwargs.get("fill")
+        if (f is not None and 21 <= getattr(f, "size", 99) <= 30
+                and "stroke_width" not in kwargs
+                and isinstance(fill, (tuple, list))):
+            kwargs["stroke_width"] = 1
+            kwargs["stroke_fill"] = fill
+        return _orig_text_draw(self, xy, text, *args, **kwargs)
+
+    ImageDraw.ImageDraw.text = _text_strong
+except Exception:
+    pass
+
+
 CARD_W = 920
 PAD = 34
 
@@ -250,7 +269,11 @@ def render_card(title, body):
         d.rounded_rectangle([12, 12, CARD_W - 12, 12 + head], radius=26, fill=(35, 41, 62))
         d.rectangle([12, 12 + head - 26, CARD_W - 12, 12 + head], fill=(35, 41, 62))
         d.rectangle([PAD, 12 + head - 6, PAD + 46, 12 + head - 2], fill=(124, 156, 255))
-        d.text((PAD, 12 + 24), title, font=f_title, fill=(255, 255, 255))
+        _lw = _paste_brand(img, PAD, 12 + 22, 34)
+        _tx = PAD + (_lw + 14 if _lw else 0)
+        d.text((_tx, 12 + 22 + 17), title,
+               font=_fit_title_font(d, title, 38, CARD_W - PAD - _tx - 150),
+               fill=(255, 255, 255), anchor="lm")
         d.text((CARD_W - PAD - 150, 12 + 34), "CNTIR · 商洛", font=_font(24), fill=(140, 156, 194))
         y = 12 + head + 20
         for ln in lines:
@@ -430,6 +453,47 @@ def _init_color(name):
         return INIT_COLORS[sum(ord(c) for c in str(name)) % len(INIT_COLORS)]
     except Exception:
         return INIT_COLORS[0]
+
+_BRAND_CACHE = {}
+
+
+def _brand_logo(h):
+    """CNTIR 官方 logo（透明底），按高度缩放；失败返回 None"""
+    if Image is None:
+        return None
+    key = int(h)
+    if key in _BRAND_CACHE:
+        return _BRAND_CACHE[key]
+    try:
+        base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "assets", "cntir-logo.png")
+        src = Image.open(base).convert("RGBA")
+        w = max(1, int(round(src.width * key / float(src.height))))
+        out = src.resize((w, key), Image.LANCZOS)
+    except Exception:
+        out = None
+    _BRAND_CACHE[key] = out
+    return out
+
+
+def _paste_brand(img, x, y, h):
+    """在 (x, y) 贴入 CNTIR logo，返回实际宽度；贴不上返回 0"""
+    lg = _brand_logo(h)
+    if lg is None:
+        return 0
+    img.paste(lg, (int(x), int(y)), lg)
+    return lg.width
+
+
+def _fit_title_font(draw, text, size, maxw, min_size=22):
+    """标题按可用宽度自动降字号"""
+    while size > min_size:
+        ft = _font(size, True)
+        if draw.textlength(_sani(text), font=ft) <= maxw:
+            return ft
+        size -= 2
+    return _font(min_size, True)
+
 
 def _circle_img(data, size, bg=None):
     try:
@@ -768,12 +832,12 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             y += im.height + 14
 
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(19)
-        d.text((PAD, h - 70), "鹿途商洛研发 · " + FOOT_SRC,
-               font=f_foot, fill=(132, 140, 154))
+        f_foot = _font(21)
+        d.text((PAD, h - 72), "鹿途商洛研发 · " + FOOT_SRC,
+               font=f_foot, fill=(152, 160, 175))
         rw = _txt_w(d, FOOT_TAG, f_foot)
         d.text((W - PAD - rw, h - 70), FOOT_TAG, font=f_foot, fill=(150, 200, 255))
-        d.text((PAD, h - 40), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(132, 140, 154))
+        d.text((PAD, h - 40), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
 
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
@@ -988,7 +1052,10 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
         d.rectangle([0, 0, W, 5], fill=(79, 169, 194))
-        d.text((PAD + 2, 32), _sani(title), font=f_h, fill=(238, 241, 246))
+        _lw = _paste_brand(img, PAD + 2, 22, 40)
+        _tx = PAD + 2 + (_lw + 16 if _lw else 0)
+        d.text((_tx, 22 + 21), _sani(title),
+               font=_fit_title_font(d, title, 44, W - PAD - _tx), fill=(238, 241, 246), anchor="lm")
         d.text((PAD + 4, 96), subtitle, font=f_sub, fill=(150, 158, 172))
         if pill:
             _chip(img, W - PAD, 100, pill, _font(20, True), h=36, sp=0.8,
@@ -1017,18 +1084,19 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
                 for ln in lines:
                     d.text((tx, ty), ln, font=f_l, fill=(234, 238, 245), anchor="lm")
                     ty += 33
+            _rtext = rw - 18 if rw else 0
             if right:
-                d.text((W - PAD - 16 - rw + 18, bcy), _sani(str(right)), font=f_r,
+                d.text((W - PAD - 16, bcy), _sani(str(right)), font=f_r,
                        fill=col or (150, 200, 255), anchor="rm")
             if tag:
-                _chip(img, W - PAD - 16 - rw + 18 - 12, bcy - 17, tag, f_t, h=34)
+                _chip(img, W - PAD - 16 - _rtext - 14, bcy - 17, tag, f_t, h=34)
             y += rh + 9
         if note:
             d.text((PAD + 4, y + 4), note, font=f_note, fill=(128, 134, 146))
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(19)
-        d.text((PAD, h - 58), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · %s" % _now_txt(), font=f_foot, fill=(132, 140, 154))
-        d.text((PAD, h - 30), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(132, 140, 154))
+        f_foot = _font(21)
+        d.text((PAD, h - 66), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - 30), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
         return buf.getvalue()
@@ -1123,9 +1191,9 @@ def render_ann(d):
                 d.text((PAD + 22, yy + 4), "详情：" + url[:64], font=f_time, fill=(120, 200, 255))
             y += bh + 12
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(19)
-        d.text((PAD, h - 62), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(132, 140, 154))
-        d.text((PAD, h - 34), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(132, 140, 154))
+        f_foot = _font(21)
+        d.text((PAD, h - 68), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - 34), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
         return buf.getvalue()
@@ -1243,9 +1311,9 @@ def render_team(d, avatars=None):
                 d2.text((tx * S, (cy + 73) * S), sub, font=f_since, fill=(138, 146, 160), anchor="lm")
             y += max(1, (len(mem) + 1) // 2) * (CH + GY) + 14
         d2.line([PAD * S, (hl - 74) * S, (W - PAD) * S, (hl - 74) * S], fill=(36, 41, 52), width=S)
-        d2.text((PAD * S, (hl - 56) * S), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(132, 140, 154))
+        d2.text((PAD * S, (hl - 56) * S), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
         name, ver, author, qqgroup = _card_meta()
-        d2.text((PAD * S, (hl - 28) * S), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(132, 140, 154))
+        d2.text((PAD * S, (hl - 28) * S), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
         return buf.getvalue()
@@ -1287,7 +1355,11 @@ def render_stats_card(st):
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
         d.rectangle([0, 0, W, 6], fill=(60, 190, 210))
-        d.text((PAD + 4, 34), "CNTIR 平台总览", font=_font(44, True), fill=(238, 241, 246))
+        _lw = _paste_brand(img, PAD + 2, 24, 42)
+        _tx = PAD + 4 + (_lw + 16 if _lw else 0)
+        d.text((_tx, 24 + 22), "平台总览",
+               font=_fit_title_font(d, "平台总览", 46, W - PAD - _tx),
+               fill=(238, 241, 246), anchor="lm")
         d.text((PAD + 6, 100), "实时数据 · %s" % _now_txt(), font=_font(24), fill=(150, 158, 172))
         gap = 14
         tw = (W - PAD * 2 - gap * 3) // 4
@@ -1298,9 +1370,9 @@ def render_stats_card(st):
             img.paste(im, (PAD, y))
             y += im.height + 14
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(19)
-        d.text((PAD, h - 62), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(132, 140, 154))
-        d.text((PAD, h - 34), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(132, 140, 154))
+        f_foot = _font(21)
+        d.text((PAD, h - 68), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - 34), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
         return buf.getvalue()
@@ -1382,7 +1454,10 @@ def render_menu_card(help_text):
         h = 196 + body_h + 100
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
-        d.text((PAD, 46), "CN 功能菜单", font=_font(52, True), fill=(238, 241, 246))
+        _lw = _paste_brand(img, PAD, 38, 48)
+        _tx = PAD + (_lw + 20 if _lw else 0)
+        d.text((_tx, 38 + 25), "功能菜单",
+               font=_fit_title_font(d, "功能菜单", 54, W - PAD - _tx), fill=(238, 241, 246), anchor="lm")
         d.text((PAD, 118), "CN 平台全部功能 · 发「菜单」回主菜单 · 共 %d 条" % n_rows,
                font=_font(26), fill=(150, 158, 172))
 
@@ -1406,8 +1481,8 @@ def render_menu_card(help_text):
 
         name, ver, author, qqgroup = _card_meta()
         f_foot = _font(20)
-        d.text((PAD, h - 74), "鹿途商洛研发 · 发「菜单」查看全部功能 %s" % _now_txt(), font=f_foot, fill=(132, 140, 154))
-        d.text((PAD, h - 42), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(132, 140, 154))
+        d.text((PAD, h - 74), "鹿途商洛研发 · 发「菜单」查看全部功能 %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - 42), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
         return buf.getvalue()
@@ -1718,8 +1793,8 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
 
         name, ver, author, qqgroup = _card_meta()
         fy = H - M - foot_h + 22
-        d.text((card_x0 + PAD, fy), "%s · 数据来自 CNTIR 平台  %s" % (name, _now_txt()), font=f_foot, fill=(132, 140, 154))
-        d.text((card_x0 + PAD, fy + 46), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(132, 140, 154))
+        d.text((card_x0 + PAD, fy), "%s · 数据来自 CNTIR 平台  %s" % (name, _now_txt()), font=f_foot, fill=(152, 160, 175))
+        d.text((card_x0 + PAD, fy + 46), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
 
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
