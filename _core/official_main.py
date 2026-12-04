@@ -528,7 +528,7 @@ except Exception:
 CARD_W = 920
 PAD = 34
 _SS = 1.55  # 高清超采样倍率（手机/电脑端 1:1 显示才清晰）
-PLUGIN_BRAND = "CNTIR查询"
+PLUGIN_NAME = "CNTIR查询"
 
 
 def _wrap(draw, text, font, maxw):
@@ -567,7 +567,7 @@ def render_card(title, body):
         lines = _wrap(probe, body, f_text, inner)
         lh = f(44)
         head = f(92)
-        sub_h = f(48) if title else 0
+        sub_h = 0
         h = f(14) + head + f(20) + sub_h + len(lines) * lh + pad + f(48)
         h = max(h, f(260))
         img = Image.new("RGB", (W, h), (12, 14, 20))
@@ -579,15 +579,12 @@ def render_card(title, body):
         # 顶栏：logo + 插件名
         _lw = _paste_brand(img, pad, m + f(24), f(40))
         _tx = pad + (_lw + f(16) if _lw else 0)
-        d.text((_tx, m + f(24) + f(20)), PLUGIN_BRAND,
-               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - pad - _tx - f(20)),
+        _brand = _sani(title) if title else "查询结果"
+        d.text((_tx, m + f(24) + f(20)), _brand,
+               font=_fit_title_font(d, _brand, f(42), W - pad - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
         y = m + head + f(18)
-        if title:
-            d.rectangle([pad, y + f(2), pad + f(5), y + f(34)], fill=(124, 156, 255))
-            d.text((pad + f(16), y + f(18)), _sani(title), font=_font(f(30), True),
-                   fill=(228, 233, 242), anchor="lm")
-            y += sub_h
+        y += sub_h
         for ln in lines:
             d.text((pad, y), ln, font=f_text, fill=(226, 231, 246))
             y += lh
@@ -1424,11 +1421,11 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
         # 顶栏：logo + 插件名
         _lw = _paste_brand(img, PAD + f(2), f(24), f(40))
         _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
-        d.text((_tx, f(24) + f(20)), PLUGIN_BRAND,
-               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - PAD - _tx - f(20)),
+        _brand = _sani(title) if title else "列表"
+        d.text((_tx, f(24) + f(20)), _brand,
+               font=_fit_title_font(d, _brand, f(42), W - PAD - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
-        # 副标题 = 业务名 + 副信息（不再重复品牌）
-        sub_txt = (title + " · " + subtitle) if (title and subtitle) else (title or subtitle or "")
+        sub_txt = subtitle or ""
         sub_line = _wrapq(probe, _sani(sub_txt), f_sub, W - PAD * 2 - f(100), 1)[0]
         d.text((PAD + f(4), f(104)), sub_line, font=f_sub, fill=(150, 158, 172))
         if pill:
@@ -1548,10 +1545,11 @@ def render_ann(d):
         d.rectangle([0, 0, W, f(6)], fill=(60, 190, 210))
         _lw = _paste_brand(img, PAD + f(2), f(26), f(40))
         _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
-        d.text((_tx, f(26) + f(20)), PLUGIN_BRAND,
-               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - PAD - _tx - f(20)),
+        _brand = "站内公告"
+        d.text((_tx, f(26) + f(20)), _brand,
+               font=_fit_title_font(d, _brand, f(42), W - PAD - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
-        d.text((PAD + f(6), f(104)), "站内公告 · 共 %d 条" % len(items), font=f_sub, fill=(150, 158, 172))
+        d.text((PAD + f(6), f(104)), "共 %d 条 · 官方发布" % len(items), font=f_sub, fill=(150, 158, 172))
         y = f(168)
         if not blocks:
             d.text((PAD + f(6), y + f(20)), "当前没有公告", font=_font(f(26)), fill=(150, 156, 168))
@@ -1737,10 +1735,11 @@ def render_stats_card(st):
         d.rectangle([0, 0, W, f(6)], fill=(60, 190, 210))
         _lw = _paste_brand(img, PAD + f(2), f(26), f(40))
         _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
-        d.text((_tx, f(26) + f(20)), PLUGIN_BRAND,
-               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - PAD - _tx - f(20)),
+        _brand = "平台总览"
+        d.text((_tx, f(26) + f(20)), _brand,
+               font=_fit_title_font(d, _brand, f(42), W - PAD - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
-        d.text((PAD + f(6), f(104)), "平台总览 · 实时数据 · %s" % _now_txt(), font=_font(f(24)), fill=(150, 158, 172))
+        d.text((PAD + f(6), f(104)), "实时数据 · %s" % _now_txt(), font=_font(f(24)), fill=(150, 158, 172))
         gap = f(14)
         tw = (W - PAD * 2 - gap * 3) // 4
         y = f(164)
@@ -1838,9 +1837,10 @@ def render_menu_card(help_text):
         d = ImageDraw.Draw(img)
         _lw = _paste_brand(img, PAD, 38, 48)
         _tx = PAD + (_lw + 20 if _lw else 0)
-        d.text((_tx, 38 + 25), PLUGIN_BRAND,
-               font=_fit_title_font(d, PLUGIN_BRAND, 54, W - PAD - _tx), fill=(244, 247, 252), anchor="lm")
-        d.text((PAD, 118), "功能菜单 · CN 平台全部功能 · 发「菜单」回主菜单 · 共 %d 条" % n_rows,
+        _brand = "功能菜单"
+        d.text((_tx, 38 + 25), _brand,
+               font=_fit_title_font(d, _brand, 54, W - PAD - _tx), fill=(244, 247, 252), anchor="lm")
+        d.text((PAD, 118), "CN 平台全部功能 · 发「菜单」回主菜单 · 共 %d 条" % n_rows,
                font=_font(26), fill=(150, 158, 172))
 
         y = 196
@@ -1946,7 +1946,7 @@ def render_sign_card(txt):
 
         _lw = _paste_brand(img, PAD, 44, 46)
         _tx = PAD + (_lw + 16 if _lw else 0)
-        d.text((_tx, 44 + 23), PLUGIN_BRAND, font=_font(26, True), fill=(238, 241, 246), anchor="lm")
+        d.text((_tx, 44 + 23), "每日签到", font=_font(26, True), fill=(238, 241, 246), anchor="lm")
         d.text((PAD, 108), "今日已签到" if done else "签到成功", font=_font(56, True), fill=C_TXT)
 
         wk = "一二三四五六日"[today.weekday()]
@@ -2142,11 +2142,13 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
         _tx = card_x0 + PAD + (_lg_w + 28 if _lg_w else 0)
         _cy = M + 40 + 10 + 43
         _maxw = card_x1 - PAD - 320 - _tx
-        d.text((_tx, _cy - 22), PLUGIN_BRAND, anchor="lm",
-               font=_fit_title_font(d, PLUGIN_BRAND, 56, max(220, _maxw)),
+        _brand = _sani(title) if title else "操作结果"
+        d.text((_tx, _cy - 22), _brand, anchor="lm",
+               font=_fit_title_font(d, _brand, 56, max(220, _maxw)),
                fill=(238, 241, 246))
-        _sub_txt = ("%s · %s" % (title, subtitle)) if (title and subtitle) else (title or subtitle or "")
-        d.text((_tx, _cy + 44), _sub_txt, font=f_sub, fill=(158, 166, 180), anchor="lm")
+        _sub_txt = subtitle or ""
+        if _sub_txt:
+            d.text((_tx, _cy + 44), _sub_txt, font=f_sub, fill=(158, 166, 180), anchor="lm")
         if pill:
             pw = _txt_w(d, pill, f_sub) + 56
             d.rounded_rectangle([card_x1 - PAD - pw, M + 46, card_x1 - PAD, M + 116], radius=36, fill=(228, 70, 74))
