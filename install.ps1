@@ -1,10 +1,10 @@
-# CNTIR查询 · 一键安装 / 升级（Windows）
+﻿# CNTIR查询 · 一键安装 / 升级（Windows）
 # 用法：powershell -ExecutionPolicy Bypass -File install.ps1
 #       powershell -ExecutionPolicy Bypass -File install.ps1 -Zip C:\path\pkg.zip
 #       powershell -ExecutionPolicy Bypass -File install.ps1 -Zip https://example.com/pkg.zip -NoPause
 param(
   [string]$Zip = "",
-  [string]$AstrBotDir = "C:\Users\Administrator\AstrBot",
+  [string]$AstrBotDir = "",
   [switch]$NoPause
 )
 
@@ -12,6 +12,9 @@ $ErrorActionPreference = "Stop"
 $Plugin = "astrbot_plugin_cn"
 $Ver    = "1.9.7"
 $Url    = "https://github.com/huanghaodong-2008/astrbot_plugin_cn/releases/download/v$Ver/$Plugin-$Ver.zip"
+# 没指定 AstrBot 根目录时，按脚本自身位置推断：<AstrBot>\data\plugins\<插件>
+$PlugDir = $PSScriptRoot
+if (-not $AstrBotDir) { $AstrBotDir = (Split-Path (Split-Path (Split-Path $PlugDir -Parent) -Parent) -Parent) }
 $Dest   = Join-Path $AstrBotDir "data\plugins\$Plugin"
 
 if (-not (Test-Path $Dest)) { throw "找不到插件目录：$Dest（用 -AstrBotDir 指定 AstrBot 根目录）" }
