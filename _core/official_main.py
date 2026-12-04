@@ -813,7 +813,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
     try:
         W = 760
         PAD = 22
-        cover_h = 196
+        cover_h = 176
         if cover:
             try:
                 _ci = Image.open(io.BytesIO(cover))
@@ -848,7 +848,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                 dd.text((22, yy), ln, font=f_in, fill=(206, 213, 224))
                 yy += 38
             sec_imgs.append(im)
-        h = cover_h - 10 + 130 + 122 + sum(i.height + 14 for i in sec_imgs) + 96
+        h = cover_h + (296 if brand_head else 338) + sum(i.height + 14 for i in sec_imgs)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
 
@@ -869,15 +869,18 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             img.paste(Image.composite(darkimg, cv, grad), (0, 0))
         else:
             for i in range(cover_h):
-                c = int(30 + i * 0.02)
-                d.line([0, i, W, i], fill=(c, c + 2, c + 8))
+                _t = i / max(1, cover_h - 1)
+                c = int(40 - 27 * _t)
+                d.line([0, i, W, i], fill=(c, c + 3, c + 12))
+            d.line([0, cover_h - 1, W, cover_h - 1], fill=(30, 34, 44))
 
         # 头像
         ax, ay, r = PAD + 60, cover_h - 30, 50
         if brand_head:
-            _lx, _ly, _lh = PAD + 28, cover_h - 58, 36
+            _lx, _ly, _lh = PAD + 24, 26, 54
             _lg_w = _paste_brand(img, _lx, _ly, _lh) or 0
-            _title_x = _lx + (_lg_w + 20 if _lg_w else 0)
+            _title_x = _lx + (_lg_w + 22 if _lg_w else 0)
+            _ty = _ly + _lh // 2
         else:
             d.ellipse([ax - r - 5, ay - r - 5, ax + r + 5, ay + r + 5], fill=(238, 241, 246))
             av = _circle_img(logo, r * 2) if logo else None
@@ -892,9 +895,16 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                 d.text((ax - twch / 2, ay - 30), t, font=f_ch, fill=(255, 255, 255))
             _title_x = ax + r + 27
 
-        d.text((_title_x + 1, cover_h - 39), title, font=_font(36, True), fill=(8, 9, 12))
-        d.text((_title_x, cover_h - 40), _sani(title), font=_font(36, True), fill=(216, 178, 106))
-        d.text((_title_x + 2, cover_h + 4), _sani(subtitle), font=_font(25), fill=(168, 176, 190))
+        if brand_head:
+            _ft = _fit_title_font(d, title, 42, W - _title_x - 300, 26)
+            d.text((_title_x + 1, _ty + 1), _sani(title), font=_ft, fill=(8, 9, 12), anchor="lm")
+            d.text((_title_x, _ty), _sani(title), font=_ft, fill=(216, 178, 106), anchor="lm")
+            d.text((_title_x + 1, _ly + _lh + 22), _sani(subtitle), font=_font(26),
+                   fill=(184, 192, 206), anchor="lm")
+        else:
+            d.text((_title_x + 1, cover_h - 39), title, font=_font(36, True), fill=(8, 9, 12))
+            d.text((_title_x, cover_h - 40), _sani(title), font=_font(36, True), fill=(216, 178, 106))
+            d.text((_title_x + 2, cover_h + 4), _sani(subtitle), font=_font(25), fill=(168, 176, 190))
 
         if pill:
             f_p = _font(22, True)
@@ -918,7 +928,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             od.line([hh // 2, 1, pw - hh // 2, 1], fill=(255, 196, 196, 34), width=1)
             od.rounded_rectangle([pad, hh // 2 - 9, pad + bw, hh // 2 + 9], radius=2, fill=(255, 90, 98, 232))
             _sp_text(od, pad + bw + pg, hh // 2, txt, f_p, (255, 150, 152, 255), SP)
-            img.paste(ov, (W - PAD - pw, cover_h - 49), ov)
+            img.paste(ov, (W - PAD - pw, (24 if brand_head else cover_h - 49)), ov)
         if status_pill:
             txt, col = status_pill
             f_s = _font(21)
@@ -933,28 +943,28 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                                  fill=(16, 18, 24, 212), outline=(255, 255, 255, 28), width=1)
             gd.ellipse([dotx - 4, ph // 2 - 4, dotx + 4, ph // 2 + 4], fill=col + (235,))
             _sp_text(gd, tx, ph // 2, t2, f_s, col + (255,), SP2)
-            img.paste(ov2, (W - PAD - pw2, cover_h + 18), ov2)
+            img.paste(ov2, (W - PAD - pw2, (94 if brand_head else cover_h + 18)), ov2)
 
         # 数据块
-        y = cover_h + 92
+        y = (cover_h + 34) if brand_head else (cover_h + 92)
         n = max(1, len(tiles))
         gap = 12
         tw2 = (W - PAD * 2 - gap * (n - 1)) // n
         for i, (val, unit, cap, color) in enumerate(tiles):
             img.paste(_stat_tile(tw2, 104, color, val, unit, cap), (PAD + i * (tw2 + gap), y))
-        y += 118
+        y += 134 if brand_head else 118
 
         for im in sec_imgs:
             img.paste(im, (PAD, y))
             y += im.height + 14
 
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(21)
-        d.text((PAD, h - 72), "鹿途商洛研发 · " + FOOT_SRC,
-               font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(22)
+        d.text((PAD, h - 74), "鹿途商洛研发 · " + FOOT_SRC,
+               font=f_foot, fill=(174, 182, 196))
         rw = _txt_w(d, FOOT_TAG, f_foot)
-        d.text((W - PAD - rw, h - 70), FOOT_TAG, font=f_foot, fill=(150, 200, 255))
-        d.text((PAD, h - 40), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        d.text((W - PAD - rw, h - 72), FOOT_TAG, font=f_foot, fill=(160, 206, 255))
+        d.text((PAD, h - 40), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(174, 182, 196))
 
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
