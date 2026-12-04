@@ -1378,10 +1378,22 @@ ROLE_NAME_COLOR = {
 
 
 def certified_ids():
+    """认证车队白名单（面板 certified_vtc_ids 可填 [2, 5] 或 "2,5" / "2 5" 两种写法）"""
+    raw = CFG.get("certified_vtc_ids") or []
+    out = set()
     try:
-        return set(int(x) for x in (CFG.get("certified_vtc_ids") or []))
+        if isinstance(raw, (list, tuple, set)):
+            items = list(raw)
+        else:
+            items = re.split(r"[,，;；\s]+", str(raw))
+        for x in items:
+            try:
+                out.add(int(str(x).strip()))
+            except Exception:
+                continue
     except Exception:
-        return set()
+        pass
+    return out
 
 
 def is_certified(vid):
@@ -1389,6 +1401,33 @@ def is_certified(vid):
         return int(vid) in certified_ids()
     except Exception:
         return False
+
+
+# 平台认证等级：接口 /api/vtc 的 status 字段（0 普通 / 1 认证车队 / 2 官方认证）
+# 判定口径见官网：认证车队＝活跃成员 ≥20 且有官网；官方认证＝活跃成员 ≥50 且每月有活动
+VTC_LEVEL_TXT = {0: "普通", 1: "认证车队", 2: "官方认证"}
+VTC_LEVEL_SHORT = {0: None, 1: "认证", 2: "官方认证"}
+
+
+def vtc_level(v):
+    """车队认证等级：接口 status → 面板白名单（人工指定按官方认证）→ 旧 verified 字段兜底"""
+    if not isinstance(v, dict):
+        return 0
+    try:
+        lv = int(v.get("status") or 0)
+    except Exception:
+        lv = 0
+    if lv not in (0, 1, 2):
+        lv = 0
+    if lv == 0 and is_certified(v.get("id")):
+        lv = 2
+    if lv == 0 and v.get("verified"):
+        lv = 1
+    return lv
+
+
+def vtc_level_color(lv):
+    return {2: (216, 178, 106), 1: (79, 169, 194)}.get(lv, (150, 156, 168))
 
 
 def render_vtc_card(v, logo=None, cover=None):
@@ -1401,7 +1440,7 @@ def render_vtc_card(v, logo=None, cover=None):
         year = "—"
     tiles = [
         ("%d" % len(members), "人", "成员", (110, 158, 118)),
-        ("官方认证" if (v.get("verified") or is_certified(v.get("id"))) else "未认证", "", "认证", (216, 178, 106)),
+        (VTC_LEVEL_TXT[vtc_level(v)], "", "认证", vtc_level_color(vtc_level(v))),
         ("招募中" if v.get("recruiting") else "未招", "", "招募", (216, 178, 106)),
         (year, "", "创立", (139, 132, 184)),
     ]
@@ -1412,8 +1451,7 @@ def render_vtc_card(v, logo=None, cover=None):
         ("标签", v.get("tag") or "—", tag_col),
         ("车队 ID", str(v.get("id") or "—"), (238, 241, 246)),
         ("语言", v.get("language") or "—", (238, 241, 246)),
-        ("认证", "官方认证" if (v.get("verified") or is_certified(v.get("id"))) else "未认证",
-         (216, 178, 106) if (v.get("verified") or is_certified(v.get("id"))) else (150, 156, 168)),
+        ("认证", VTC_LEVEL_TXT[vtc_level(v)], vtc_level_color(vtc_level(v))),
         ("招募", "招募中" if v.get("recruiting") else "未招募", (238, 241, 246)),
         ("创建时间", ts(v.get("created"))[:10], (238, 241, 246)),
     ]
@@ -1436,7 +1474,8 @@ def render_vtc_card(v, logo=None, cover=None):
     ]
     return _compose_archive("CNTIR 车队档案",
                             "%s · 车队 ID %s" % (v.get("name", "?"), v.get("id", "?")),
-                            None, ("官方认证", (216, 178, 106)) if (v.get("verified") or is_certified(v.get("id"))) else ("车队档案", (60, 190, 210)), tiles, sections,
+                            None, ((VTC_LEVEL_TXT[vtc_level(v)], vtc_level_color(vtc_level(v)))
+                                   if vtc_level(v) else ("车队档案", (60, 190, 210))), tiles, sections,
                             v.get("slogan") or v.get("about"), logo, cover,
                             logo_text=(v.get("name") or "CN")[:1])
 
@@ -1564,7 +1603,15 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
                 d.text((W - PAD - f(16), bcy), _sani(str(right)), font=f_r,
                        fill=col or (150, 200, 255), anchor="rm")
             if tag:
-                _chip(img, W - PAD - f(16) - _rtext - f(14), bcy - f(17), tag, f_t, h=f(34))
+                # 认证徽章按等级配色：官方认证金、认证车队青，其余沿用默认红
+                if tag == "官方认证":
+                    _tf, _tb = (255, 214, 140), (120, 86, 30)
+                elif tag in ("认证", "认证车队"):
+                    _tf, _tb = (150, 218, 228), (26, 78, 92)
+                else:
+                    _tf, _tb = (255, 142, 144), (176, 44, 54)
+                _chip(img, W - PAD - f(16) - _rtext - f(14), bcy - f(17), tag, f_t, h=f(34),
+                      fg=_tf, base=_tb)
             y += rh + f(9)
         if note:
             d.text((PAD + f(4), y + f(4)), note, font=f_note, fill=(128, 134, 146))
@@ -1593,7 +1640,7 @@ def render_vtc_list(d, page=1, rank=False):
         col = (150, 200, 255)
         rows.append(("%d. %s" % (i, x.get("name", "?")),
                      "%s 人%s" % (x.get("members", 0), " · 招募中" if x.get("recruiting") else ""), col,
-                     "官方认证" if (x.get("verified") or is_certified(x.get("id"))) else None))
+                     VTC_LEVEL_SHORT[vtc_level(x)]))
     title = "车队排名" if rank else "车队名录"
     sub = ("按人数排序 · 共 %d 家" % len(items)) if rank else ("共 %d 家 · 第 %d/%d 页" % (total, page, pages))
     return _list_card(title, sub, rows, note=None if rank else "发「车队 2」翻页 · 「找队 关键词」搜索", pill="车队榜" if rank else None)
@@ -2672,12 +2719,14 @@ def fmt_vtc_list(d, page=1):
     chunk = items[(page - 1) * per: page * per]
     lines = ["【车队列表】共 {} 家，第 {}/{} 页（车队 {} 看下一页）\n".format(total, page, pages, page + 1 if page < pages else 1)]
     for v in chunk:
+        _lv = vtc_level(v)
         lines.append(
-            "· {}. {}　{} 人{}\n  {}".format(
+            "· {}. {}　{} 人{}【{}】\n  {}".format(
                 v.get("id", "?"),
                 v.get("tag") or v.get("name", "?"),
                 v.get("members", 0),
                 "【招募中】" if v.get("recruiting") else "",
+                VTC_LEVEL_TXT[_lv],
                 v.get("name", ""),
             )
         )
@@ -2707,6 +2756,7 @@ def fmt_vtc_detail(d):
         "【车队详情】",
         "{}（{}）".format(d.get("name", "?"), d.get("tag", "")),
         "ID：{}　成员：{} 人　{}".format(d.get("id", "?"), len(members), "招募中" if d.get("recruiting") else "未招募"),
+        "认证：{}".format(VTC_LEVEL_TXT[vtc_level(d)]),
         "语言：{}　建队：{}".format(d.get("language", "—"), ts(d.get("created"))),
     ]
     if d.get("slogan"):

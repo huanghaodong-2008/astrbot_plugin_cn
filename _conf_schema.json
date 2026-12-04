@@ -58,5 +58,10 @@
     "type": "string",
     "description": "签到数据文件（留空自动用 AstrBot/data/cn_checkin.json，升级插件不动它）",
     "default": ""
+  },
+  "certified_vtc_ids": {
+    "type": "list",
+    "description": "人工指定为「官方认证」的车队 ID（接口 status 未覆盖时兜底，可填 [2, 5] 或 2,5）",
+    "default": []
   }
 }
