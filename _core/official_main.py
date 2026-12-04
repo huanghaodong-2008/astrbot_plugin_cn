@@ -101,6 +101,143 @@ BIND_FILE = _resolve_bind_file()
 BIND_TXT = os.path.join(os.path.dirname(BIND_FILE), "CN绑定名单.txt")
 
 
+def _resolve_sign_file():
+    """签到数据固定存到 AstrBot 的 data 根目录，插件升级/重装都不会清空。
+
+    优先级：环境变量 CN_CHECKIN_FILE > <AstrBot data>/cn_checkin.json > 数据目录内旧位置
+    """
+    env = (os.environ.get("CN_CHECKIN_FILE") or "").strip()
+    if env:
+        return os.path.abspath(env)
+    try:
+        cand = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(BASE_DIR))))
+        if os.path.isdir(os.path.join(cand, "plugins")):
+            return os.path.join(cand, "cn_checkin.json")
+    except Exception:
+        pass
+    try:
+        from astrbot.core.utils.astrbot_path import get_astrbot_data_path
+
+        root = get_astrbot_data_path()
+        if root:
+            return os.path.join(root, "cn_checkin.json")
+    except Exception:
+        pass
+    return os.path.join(DATA_DIR, "checkin.json")
+
+
+CHECKIN_FILE = _resolve_sign_file()
+CHECKIN_TXT = os.path.join(os.path.dirname(CHECKIN_FILE), "CN签到名单.txt")
+
+
+def _dump_checkin_txt(db):
+    """把签到数据导出成看得懂的 txt（QQ <Tab> 连续 <Tab> 累计 <Tab> 最近日期）。"""
+    try:
+        os.makedirs(os.path.dirname(CHECKIN_TXT), exist_ok=True)
+        with io.open(CHECKIN_TXT, "w", encoding="utf-8") as f:
+            f.write("# CNTIR 签到名单：QQ号 <Tab> 连续天数 <Tab> 累计次数 <Tab> 最近签到日期\n")
+            f.write("# 直接改这个文件保存即可，机器人下次读取会按新内容走\n")
+            for k, v in sorted(db.items(), key=lambda x: str(x[0])):
+                if not isinstance(v, dict):
+                    continue
+                f.write("%s\t%s\t%s\t%s\n" % (k, int(v.get("streak") or 0),
+                                                int(v.get("total") or 0), v.get("last") or ""))
+    except Exception:
+        pass
+
+
+def _parse_checkin_txt():
+    """用户手工改过 txt 时，按 txt 重建签到数据。"""
+    db = {}
+    try:
+        for line in io.open(CHECKIN_TXT, encoding="utf-8"):
+            s0 = line.strip().replace("\t", " ")
+            if not s0 or s0.startswith("#"):
+                continue
+            parts = s0.split()
+            if len(parts) >= 2 and parts[0].isdigit():
+                db[str(parts[0])] = {
+                    "streak": int(parts[1]) if parts[1].isdigit() else 0,
+                    "total": int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 0,
+                    "last": parts[3] if len(parts) >= 4 else "",
+                }
+    except Exception:
+        pass
+    return db
+
+
+def load_checkin():
+    """读签到数据；txt 比 json 新时以 txt 为准。"""
+    try:
+        if os.path.isfile(CHECKIN_TXT) and os.path.isfile(CHECKIN_FILE):
+            if os.path.getmtime(CHECKIN_TXT) > os.path.getmtime(CHECKIN_FILE) + 0.5:
+                d = _parse_checkin_txt()
+                if d:
+                    save_json(CHECKIN_FILE, d)
+                    return d
+    except Exception:
+        pass
+    d = load_json(CHECKIN_FILE, {})
+    return d if isinstance(d, dict) else {}
+
+
+def save_checkin(db):
+    try:
+        os.makedirs(os.path.dirname(CHECKIN_FILE), exist_ok=True)
+        save_json(CHECKIN_FILE, db)
+    except Exception:
+        log("写签到数据失败：" + traceback.format_exc(limit=2))
+    _dump_checkin_txt(db)
+
+
+def _migrate_sign():
+    """首次升级：把旧的 checkin.json 合到独立文件里，已有数据不覆盖。"""
+    try:
+        here = os.path.abspath(CHECKIN_FILE)
+        cands = []
+        for c in (os.path.join(DATA_DIR, "checkin.json"),
+                  os.path.join(os.path.dirname(here), "plugin_data",
+                               "astrbot_plugin_cn", "checkin.json")):
+            if os.path.abspath(c) != here and os.path.isfile(c):
+                cands.append(c)
+        merged = {}
+        for c in cands:
+            d = load_json(c, {})
+            if isinstance(d, dict):
+                for k, v in d.items():
+                    merged.setdefault(str(k), v)
+        if merged and not os.path.exists(CHECKIN_FILE):
+            os.makedirs(os.path.dirname(CHECKIN_FILE), exist_ok=True)
+            save_json(CHECKIN_FILE, merged)
+            log("签到数据已迁移到独立文件：%s（%d 条）" % (CHECKIN_FILE, len(merged)))
+        txt_bad = False
+        if os.path.exists(CHECKIN_TXT) and os.path.exists(CHECKIN_FILE):
+            txt_bad = (os.path.getmtime(CHECKIN_TXT) > os.path.getmtime(CHECKIN_FILE) + 0.5
+                       and not _parse_checkin_txt())
+        if (not os.path.exists(CHECKIN_TXT)) or txt_bad:
+            _dump_checkin_txt(load_checkin())
+    except Exception:
+        pass
+
+
+def apply_paths(bind_file=None, checkin_file=None):
+    """面板里改了名单/签到文件路径时，热替换全局路径（留空则保持默认）。"""
+    global BIND_FILE, BIND_TXT, BIND_PATH, CHECKIN_FILE, CHECKIN_TXT, CHECKIN_PATH
+    try:
+        b = str(bind_file or "").strip()
+        if b:
+            BIND_FILE = os.path.abspath(b)
+            BIND_TXT = os.path.join(os.path.dirname(BIND_FILE), "CN绑定名单.txt")
+            BIND_PATH = BIND_FILE
+        sc = str(checkin_file or "").strip()
+        if sc:
+            CHECKIN_FILE = os.path.abspath(sc)
+            CHECKIN_TXT = os.path.join(os.path.dirname(CHECKIN_FILE), "CN签到名单.txt")
+            CHECKIN_PATH = CHECKIN_FILE
+    except Exception:
+        pass
+
+
 def _migrate_bind():
     """首次升级：把旧的 plugin_data/bindings.json 复制到独立文件，只补缺失。"""
     try:
@@ -230,6 +367,7 @@ def ensure_dirs():
     os.makedirs(LOG_DIR, exist_ok=True)
     _migrate_legacy_data()
     _migrate_bind()
+    _migrate_sign()
 
 
 def load_json(path, default):
@@ -630,6 +768,33 @@ def _circle_img(data, size, bg=None):
         return None
 
 
+def _square_img(data, size, radius=8, bg=None):
+    """正方形头像：居中裁方，小圆角"""
+    try:
+        im = Image.open(io.BytesIO(data)).convert("RGBA")
+        w0, h0 = im.size
+        side = min(w0, h0)
+        im = im.crop(((w0 - side) // 2, (h0 - side) // 2,
+                      (w0 - side) // 2 + side, (h0 - side) // 2 + side))
+        im = im.resize((size, size), Image.LANCZOS)
+        mask = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(
+            [0, 0, size - 1, size - 1], radius=max(2, int(radius * size / 100.0)), fill=255)
+        from PIL import ImageChops
+        alpha = im.split()[-1]
+        real_mask = ImageChops.multiply(alpha, mask)
+        out = im.convert("RGB").copy()
+        out.putalpha(real_mask)
+        if bg is not None:
+            base = Image.new("RGB", (size, size), bg)
+            base.paste(out, (0, 0), out)
+            base.putalpha(mask)
+            out = base
+        return out
+    except Exception:
+        return None
+
+
 def _cover_img(data, w, h):
     try:
         im = Image.open(io.BytesIO(data)).convert("RGB")
@@ -883,8 +1048,9 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             _title_x = _lx + (_lg_w + 22 if _lg_w else 0)
             _ty = _ly + _lh // 2
         else:
-            d.ellipse([ax - r - 5, ay - r - 5, ax + r + 5, ay + r + 5], fill=(238, 241, 246))
-            av = _circle_img(logo, r * 2) if logo else None
+            d.rounded_rectangle([ax - r - 5, ay - r - 5, ax + r + 5, ay + r + 5],
+                                radius=16, fill=(238, 241, 246))
+            av = _square_img(logo, r * 2, 10) if logo else None
             if av:
                 img.paste(av, (ax - r, ay - r), av)
             else:
@@ -1021,10 +1187,15 @@ def render_user_card(u, logo=None, cover=None, sign=None):
     if sign:
         st = int(sign.get("streak") or 0)
         tt = int(sign.get("total") or 0)
+        _today = datetime.now().strftime("%Y-%m-%d")
+        _last = str(sign.get("last") or "")
+        _done = (_last == _today)
         sections.append(("签到记录", (86, 186, 132), [
             ("连续签到", "%d 天" % st, (112, 204, 162)),
             ("累计签到", "%d 次" % tt, (112, 204, 162)),
-            ("最近签到", sign.get("last") or "—", (238, 241, 246)),
+            ("今日", "已签到" if _done else "还没签到",
+             (112, 204, 162) if _done else (230, 160, 96)),
+            ("最近签到", _last or "—", (238, 241, 246)),
         ]))
     jobs = u.get("deliveries") or []
     if isinstance(jobs, list) and jobs:
@@ -3033,15 +3204,14 @@ def safe_calc(expr):
     return out
 
 
-CHECKIN_PATH = os.path.join(DATA_DIR, "checkin.json")
+CHECKIN_PATH = CHECKIN_FILE
 
 
 def do_checkin(uid):
     today = datetime.now().strftime("%Y-%m-%d")
-    db = load_json(CHECKIN_PATH, {})
-    if not isinstance(db, dict):
-        db = {}
-    rec = db.get(uid) or {"last": "", "streak": 0, "total": 0}
+    key = str(uid or "").strip()
+    db = load_checkin()
+    rec = db.get(key) or {"last": "", "streak": 0, "total": 0}
     if rec.get("last") == today:
         return "今天已经签到过了。连续 {} 天，累计 {} 次。".format(rec.get("streak", 0), rec.get("total", 0))
     y = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d") if False else None
@@ -3050,15 +3220,17 @@ def do_checkin(uid):
     rec["streak"] = int(rec.get("streak") or 0) + 1 if rec.get("last", "") in (yesterday, today) else 1
     rec["total"] = int(rec.get("total") or 0) + 1
     rec["last"] = today
-    db[uid] = rec
-    save_json(CHECKIN_PATH, db)
-    return "签到成功！\n连续签到：{} 天\n累计签到：{} 次\n今天日期：{}".format(rec["streak"], rec["total"], today)
+    db[key] = rec
+    save_checkin(db)
+    joined = sum(1 for v in db.values() if isinstance(v, dict) and v.get("last") == today)
+    return ("签到成功！\n连续签到：{} 天\n累计签到：{} 次\n今天第 {} 个签到\n今天日期：{}"
+            .format(rec["streak"], rec["total"], joined, today))
 
 
 def _sign_of(qq):
     """按 QQ 号取签到记录，没签过返回 None（档案卡就不显示签到区）"""
     try:
-        db = load_json(CHECKIN_PATH, {})
+        db = load_checkin()
         if not isinstance(db, dict):
             return None
         rec = db.get(str(qq or "").strip()) or {}
@@ -3072,7 +3244,7 @@ def _sign_of(qq):
 
 
 def checkin_rank():
-    db = load_json(CHECKIN_PATH, {})
+    db = load_checkin()
     if not isinstance(db, dict) or not db:
         return "还没有人签到。"
     items = sorted(db.items(), key=lambda kv: -(kv[1].get("total") or 0))[:10]

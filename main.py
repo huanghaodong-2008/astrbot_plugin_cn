@@ -23,7 +23,7 @@ from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
-VERSION = "1.8.2"
+VERSION = "1.8.3"
 DISPLAY_NAME = "CNTIR查询"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -299,6 +299,10 @@ class CNBridgePlugin(Star):
         _official.CFG.setdefault("milestone", {})["enabled"] = bool(
             get("milestone_enabled", True)
         )
+
+        # 名单 / 签到数据文件位置（留空走默认的 AstrBot/data 目录）
+        _official.apply_paths(str(get("bind_file", "") or "").strip(),
+                              str(get("checkin_file", "") or "").strip())
 
         # 备用发送通道：OneBot11 HTTP（只在 AstrBot 直连不可用时才会用到）
         api = str(get("http_api", "") or "").strip()

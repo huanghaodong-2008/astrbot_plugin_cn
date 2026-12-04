@@ -48,5 +48,15 @@
     "type": "bool",
     "description": "是否播报注册人数里程碑喜报",
     "default": true
+  },
+  "bind_file": {
+    "type": "string",
+    "description": "绑定名单文件（留空自动用 AstrBot/data/cn_bindings.json，升级插件不动它）",
+    "default": ""
+  },
+  "checkin_file": {
+    "type": "string",
+    "description": "签到数据文件（留空自动用 AstrBot/data/cn_checkin.json，升级插件不动它）",
+    "default": ""
   }
 }
