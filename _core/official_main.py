@@ -431,22 +431,71 @@ except Exception:
 _FONT_CACHE = {}
 
 
+def _fc_match(family):
+    """用 fontconfig 查字体文件与 ttc 内索引，Linux / macOS 上取中文字体。"""
+    try:
+        import subprocess
+
+        out = subprocess.check_output(
+            ["fc-match", "-f", "%{file}|%{index}", family],
+            stderr=subprocess.DEVNULL, timeout=5,
+        ).decode("utf-8", "ignore").strip()
+        if "|" in out:
+            p, i = out.split("|", 1)
+            if p and os.path.exists(p):
+                return p, int(str(i).strip() or 0)
+    except Exception:
+        pass
+    return None, 0
+
+
 def _font(size, bold=False):
     key = (size, bold)
     if key in _FONT_CACHE:
         return _FONT_CACHE[key]
+    f = None
+    # 1) Windows / macOS 常见中文字体（显式路径优先）
     cands = []
     if bold:
         cands.append(r"C:\Windows\Fonts\msyhbd.ttc")
     cands += [r"C:\Windows\Fonts\msyh.ttc", r"C:\Windows\Fonts\simhei.ttf",
-              r"C:\Windows\Fonts\simsun.ttc", r"C:\Windows\Fonts\msyh.ttc"]
-    f = None
+              r"C:\Windows\Fonts\simsun.ttc",
+              "/System/Library/Fonts/PingFang.ttc",
+              "/System/Library/Fonts/STHeiti Medium.ttc"]
     for c in cands:
         try:
             f = ImageFont.truetype(c, size)
             break
         except Exception:
             continue
+    # 2) Linux / macOS：交给 fontconfig 找中文字体（ttc 必须带正确索引，否则拿不到简体字形）
+    if f is None:
+        fams = ["Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans SC",
+                "WenQuanYi Micro Hei", "Microsoft YaHei", "sans-serif:lang=zh-cn"]
+        for fam in fams:
+            q = fam + (":weight=bold" if bold else "")
+            p, idx = _fc_match(q)
+            if not p:
+                continue
+            try:
+                f = ImageFont.truetype(p, size, index=idx)
+                break
+            except Exception:
+                f = None
+    # 3) 固定路径兜底（Debian / Ubuntu 常见位置）
+    if f is None:
+        for c in ["/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                  "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+                  "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+                  "/usr/share/fonts/truetype/arphic/uming.ttc"]:
+            for idx in (2, 1, 0):
+                try:
+                    f = ImageFont.truetype(c, size, index=idx)
+                    break
+                except Exception:
+                    f = None
+            if f is not None:
+                break
     if f is None:
         f = ImageFont.load_default()
     _FONT_CACHE[key] = f
