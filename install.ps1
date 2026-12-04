@@ -10,7 +10,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Plugin = "astrbot_plugin_cn"
-$Ver    = "1.9.7"
+$Ver    = "1.9.8"
 $Url    = "https://github.com/huanghaodong-2008/astrbot_plugin_cn/releases/download/v$Ver/$Plugin-$Ver.zip"
 # 没指定 AstrBot 根目录时，按脚本自身位置推断：<AstrBot>\data\plugins\<插件>
 $PlugDir = $PSScriptRoot
@@ -49,6 +49,16 @@ foreach ($d in @("__pycache__", "_core\__pycache__")) {
   if (Test-Path $p) { Remove-Item $p -Recurse -Force }
 }
 Remove-Item $tmp -Recurse -Force
+
+Write-Host "-> 安装地图渲染依赖（pmtiles / mapbox-vector-tile）"
+$venvPy = Join-Path $AstrBotDir ".venv\Scripts\python.exe"
+if (Test-Path $venvPy) {
+  try {
+    & $venvPy -m pip install -q --disable-pip-version-check pmtiles mapbox-vector-tile | Out-Null
+    if ($LASTEXITCODE -eq 0) { Write-Host "   矢量地图依赖已就绪" }
+    else { Write-Host "   依赖装不上，定位图退回低清光栅（不影响其它功能）" }
+  } catch { Write-Host "   依赖装不上，定位图退回低清光栅（不影响其它功能）" }
+} else { Write-Host "   没找到 .venv，跳过（AstrBot 自带的依赖里可能已有）" }
 
 $elapsed = (Get-Date) - $t0
 $sec = [int]$elapsed.TotalSeconds

@@ -9,7 +9,7 @@
 set -euo pipefail
 
 PLUGIN=astrbot_plugin_cn
-VER=1.9.7
+VER=1.9.8
 ASTRBOT_DIR="${ASTRBOT_DIR:-/home/user/AstrBot}"
 ZIP_URL="https://github.com/huanghaodong-2008/astrbot_plugin_cn/releases/download/v${VER}/${PLUGIN}-${VER}.zip"
 ZIP_SRC=""
@@ -52,6 +52,12 @@ cp -a "$P" "$BK"
 echo "→ 覆盖文件（保留 _core/config.json）"
 cp -r "$SRC/." "$P/"
 rm -rf "$P/__pycache__" "$P/_core/__pycache__"
+
+echo "→ 安装地图渲染依赖（pmtiles / mapbox-vector-tile）"
+"$ASTRBOT_DIR/.venv/bin/python" -m pip install -q --disable-pip-version-check \
+  pmtiles mapbox-vector-tile >/dev/null 2>&1 \
+  && echo "   矢量地图依赖已就绪" \
+  || echo "   依赖装不上，定位图会退回低清光栅（不影响其它功能）"
 
 if [ "$RELOAD" = "1" ]; then
   echo "→ 热重载"

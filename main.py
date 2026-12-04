@@ -17,13 +17,14 @@ import os
 import re
 import sys
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
 
-VERSION = "1.9.7"
+VERSION = "1.9.8"
 DISPLAY_NAME = "CNTIR查询"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,6 +36,29 @@ CN_DIR = os.environ.get("CN_DIR") or (
 _official = None
 _client = None
 _shim = None
+
+# EDA（桃雾数据查询）独立模块，不进内核分发
+_EDA = {"mod": None, "ctx": None, "step": ThreadPoolExecutor(max_workers=2)}
+
+
+
+def _is_eda(text: str) -> bool:
+    t = (text or "").strip()
+    if not t:
+        return False
+    low = t.lower()
+    for p in ("桃雾eda", "eda", "e-"):
+        if low.startswith(p):
+            rest = t[len(p):]
+            if rest == "" or rest[0] in " \u3000":
+                return True
+            if rest[0] in "服在定足玩排车成新文翻版帮":
+                return True
+            if rest.lower().startswith("dlc"):
+                return True
+            return False
+    return False
+
 
 
 # ---------------------------------------------------------------- 直发通道
@@ -200,6 +224,22 @@ def _boot():
         pass
 
     _official, _shim = official, shim
+
+    # EDA：独立模块（API + 地图 + 卡片 + 指令）
+    try:
+        import eda_card
+        import eda_cmd
+
+        eda_card.bind_font(_font)
+        cache = os.path.join(_HERE, "data", "eda_cache")
+        os.makedirs(cache, exist_ok=True)
+        _EDA["mod"] = eda_cmd
+        _EDA["layer"] = eda_card
+        _EDA["ctx"] = eda_cmd.Ctx(cache)
+        logger.info("[CN] EDA 模块已加载")
+    except Exception:
+        logger.warning("[CN] EDA 模块加载失败（不影响原功能）\n" + traceback.format_exc(limit=3))
+
     _client = official.build_client(cfg)
     _client.loop = None
     logger.info(
@@ -536,6 +576,76 @@ class CNBridgePlugin(Star):
         """机器人版本与数据来源"""
         if False:
             yield
+    @filter.command("eda", alias={"EDA", "桃雾EDA", "E"})
+    async def eda_0(self, event: AstrMessageEvent):
+        """EDA 数据查询总入口（eda帮助 看清单）"""
+        if False:
+            yield
+    @filter.command("EDA定位", alias={"eda定位", "定位"})
+    async def eda_1(self, event: AstrMessageEvent):
+        """玩家实时定位地图卡（坐标+国家城市）"""
+        if False:
+            yield
+    @filter.command("EDA足迹", alias={"eda足迹", "足迹"})
+    async def eda_2(self, event: AstrMessageEvent):
+        """玩家足迹轨迹卡（可选起止日期）"""
+        if False:
+            yield
+    @filter.command("EDA玩家", alias={"eda玩家", "TMP资料"})
+    async def eda_3(self, event: AstrMessageEvent):
+        """玩家 TMP 资料（纯文本）"""
+        if False:
+            yield
+    @filter.command("EDA服务器", alias={"eda服务器", "服务器列表"})
+    async def eda_4(self, event: AstrMessageEvent):
+        """在线服务器列表 / 单服详情"""
+        if False:
+            yield
+    @filter.command("EDA在线", alias={"eda在线"})
+    async def eda_5(self, event: AstrMessageEvent):
+        """各服在线玩家"""
+        if False:
+            yield
+    @filter.command("EDA排行", alias={"eda排行", "里程排行"})
+    async def eda_6(self, event: AstrMessageEvent):
+        """玩家里程排行（总/今日）"""
+        if False:
+            yield
+    @filter.command("EDA车队", alias={"eda车队"})
+    async def eda_7(self, event: AstrMessageEvent):
+        """TMP 车队档案"""
+        if False:
+            yield
+    @filter.command("EDA车队榜", alias={"eda车队榜", "车队排行"})
+    async def eda_8(self, event: AstrMessageEvent):
+        """车队规模排行"""
+        if False:
+            yield
+    @filter.command("EDA成员", alias={"eda成员"})
+    async def eda_9(self, event: AstrMessageEvent):
+        """车队成员名单"""
+        if False:
+            yield
+    @filter.command("EDA新闻", alias={"eda新闻"})
+    async def eda_10(self, event: AstrMessageEvent):
+        """车队新闻列表 / 单条详情"""
+        if False:
+            yield
+    @filter.command("EDA版本", alias={"eda版本"})
+    async def eda_11(self, event: AstrMessageEvent):
+        """TMP 客户端版本（纯文本）"""
+        if False:
+            yield
+    @filter.command("EDA翻译", alias={"eda翻译"})
+    async def eda_12(self, event: AstrMessageEvent):
+        """TMP 内置翻译（昵称/封禁理由，纯文本）"""
+        if False:
+            yield
+    @filter.command("EDA文件", alias={"eda文件", "edaDLC"})
+    async def eda_13(self, event: AstrMessageEvent):
+        """TMP/P服文件清单与 DLC 折扣"""
+        if False:
+            yield
 
     # ------------------------------------------------------------------ 分发
     @filter.event_message_type(filter.EventMessageType.ALL)
@@ -543,7 +653,16 @@ class CNBridgePlugin(Star):
         """接管所有消息事件，交给内核处理。"""
         if not self._ready:
             return
-        text = (event.message_str or "").strip().lower()
+        raw_text = (event.message_str or "").strip()
+        if _EDA["mod"] is not None and _is_eda(raw_text):
+            _set_bot(event)
+            event.stop_event()
+            gid = event.get_group_id()
+            uid = event.get_sender_id()
+            mid = getattr(event.message_obj, "message_id", 0)
+            asyncio.create_task(self._eda(raw_text, gid, uid, mid))
+            return
+        text = raw_text.lower()
         # tmp / hmp 指令交给对应插件处理，本插件不接管、也不阻断事件
         if re.match(r"^(?:查询)?(?:tmp|t(?![a-z])|hmp|h(?![a-z]))", text):
             return
@@ -567,6 +686,33 @@ class CNBridgePlugin(Star):
         ev = _raw_event(event)
         asyncio.create_task(self._route(ev))
 
+    async def _eda(self, text: str, gid, uid, mid):
+        """EDA 指令：查询类回文本，其余回图片。"""
+        try:
+            txt, png = await asyncio.get_event_loop().run_in_executor(
+                _EDA["step"], _EDA["mod"].dispatch, _EDA["ctx"], text)
+        except Exception as e:
+            txt, png = "❌ %s" % e, None
+        if png:
+            try:
+                await _ab_send_card(group_openid=gid, uid=uid, msg_id=mid, png=png)
+                return
+            except Exception as e:
+                logger.warning("[CN] EDA 发图失败：%s", str(e)[:120])
+                txt = "（图片发送失败）"
+        if not txt:
+            return
+        seg = [{"type": "text", "data": {"text": txt}}]
+        bot = _LIVE.get("bot")
+        try:
+            if bot is not None:
+                if gid:
+                    await bot.call_action("send_group_msg", group_id=_num(gid), message=seg)
+                else:
+                    await bot.call_action("send_private_msg", user_id=_num(uid), message=seg)
+                return
+        except Exception as e:
+            logger.warning("[CN] EDA 文本发送失败：%s", str(e)[:120])
     async def _route(self, ev: dict):
         try:
             if ev.get("post_type") != "message":

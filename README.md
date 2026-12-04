@@ -3,7 +3,7 @@
 CNTIR（欧洲卡车模拟2 联机平台）数据查询插件。纯查询，不含群管，回复一律图片卡片。
 
 - 作者：商洛　·　交流群：**567883529**
-- 版本：1.9.7　·　数据来源：https://cntir.ltchedui.com
+- 版本：1.9.8　·　数据来源：https://cntir.ltchedui.com　·　EDA：https://evmapi.cxnnn.cn
 - 适配：AstrBot 4.x（aiocqhttp / OneBot11）
 
 ---
@@ -122,7 +122,7 @@ astrbot_plugin_cn/
 ├── metadata.yaml        # 插件元数据
 ├── logo.png             # 插件图标
 ├── _conf_schema.json    # 配置表单
-├── VERSION              # 1.9.7
+├── VERSION              # 1.9.8
 ├── README.md
 ├── install.sh           # 一键安装/升级（Linux）
 ├── install.ps1          # 一键安装/升级（Windows）
@@ -137,6 +137,30 @@ astrbot_plugin_cn/
 ---
 
 ## 八、更新记录
+
+**1.9.8 — EDA 数据查询（桃雾）**
+
+新增 `_core/eda.py` / `eda_map.py` / `eda_card.py` / `eda_cmd.py` 四个模块，接入 EDA（https://evmapi.cxnnn.cn）20 个无鉴权接口，**查询类回纯文本，其余全部回图片**：
+
+| 指令 | 回什么 | 说明 |
+| --- | --- | --- |
+| `eda玩家 <TMPID>` | 文字 | TMP 资料：总/欧卡/美卡里程、今日里程、注册与最后在线、封禁、用户组、赞助、车队 |
+| `eda版本` | 文字 | TMP 客户端版本、兼容游戏版本 |
+| `eda翻译 <文本>` | 文字 | TMP 内置翻译（可前置 `ban` / `chat` 指定场景） |
+| `eda定位 <TMPID>` | 图片 | 实时定位地图卡：矢量底图 + 玩家箭头 + 附近玩家 + 行驶方向 + 头像条 |
+| `eda足迹 <TMPID> [起] [止]` | 图片 | 足迹轨迹卡：轨迹线 + 累计里程 + 起止时间 |
+| `eda服务器 [ID]` | 图片 | 在线服列表 / 单服详情（人数、排队、限速、碰撞、警车、地址） |
+| `eda在线 [服ID]` | 图片 | 在线玩家 |
+| `eda排行 [今日] [N]` | 图片 | 玩家里程排行（默认总里程前 10） |
+| `eda车队 <VTCID>` | 图片 | 车队档案 + 在线成员 |
+| `eda车队榜 [VTCID]` | 图片 | 车队规模排行 |
+| `eda成员 <VTCID>` | 图片 | 车队成员名单 |
+| `eda新闻 <VTCID> [新闻ID]` | 图片 | 车队新闻列表 / 单条正文 |
+| `edaDLC [类型]` | 图片 | DLC 与折扣（Steam 价格） |
+| `eda文件 [p]` | 图片 | TMP / P服文件清单 |
+| `eda帮助` | 文字 | 指令总览 |
+
+地图说明：定位卡用 CNTIR 矢量瓦片（`ets2.pmtiles`，Range 读取 + 磁盘缓存），按用户样图重绘为「深蓝灰底 + 纯白道路 + 白色建筑块」，玩法坐标经官方 LCC 投影换算；需要 `pmtiles` 与 `mapbox-vector-tile`（`install.sh` / `install.ps1` 已自动补装，装不上会自动退回低清光栅，不影响其它功能）。
 
 **1.9.7**
 
