@@ -10,7 +10,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $Plugin = "astrbot_plugin_cn"
-$Ver    = "1.9.8"
+$Ver    = "1.9.9"
 $Url    = "https://github.com/huanghaodong-2008/astrbot_plugin_cn/releases/download/v$Ver/$Plugin-$Ver.zip"
 # 没指定 AstrBot 根目录时，按脚本自身位置推断：<AstrBot>\data\plugins\<插件>
 $PlugDir = $PSScriptRoot

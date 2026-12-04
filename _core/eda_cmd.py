@@ -17,22 +17,26 @@ CARD_W = 1178
 LOC_W, LOC_H = 1440, 1000
 FOOT = "数据：evmapi.cxnnn.cn"
 
-HELP_TEXT = """【桃雾 EDA 指令】前缀 eda，例：eda玩家 5006035
-eda服务器 [ID]　　在线服列表 / 单服详情
-eda在线 [服ID]　　在线玩家
-eda定位 <TMPID>　 定位地图卡
-eda足迹 <TMPID> [起] [止]
-eda玩家 <TMPID>　 资料（纯文本）
-eda排行 [今日] [N] 里程排行
-eda车队 <VTCID>　 车队详情
-eda车队榜 [VTCID] 车队规模榜
-eda成员 <VTCID>　 成员名单
-eda新闻 <VTCID> [新闻ID]
-edaDLC [1-6]　　　DLC 与折扣
-eda文件 [p]　　　 TMP / P服清单
-eda版本　　　　　 TMP 版本（纯文本）
-eda翻译 <文本>　　翻译（纯文本）
-eda帮助"""
+HELP_TEXT = """【桃雾 TMP 指令】功能名后面加 T 或 t，例：资料T 5006035
+定位T <ID>　　　　实时定位地图卡
+足迹T <ID> [起] [止]　足迹轨迹卡
+资料T <ID>　　　　玩家档案（纯文本）
+服务器T [ID]　　　在线服列表 / 单服详情
+在线T [服ID]　　　在线玩家
+排行T [今日] [N]　里程排行
+车队T <VTCID>　　 车队档案
+车队榜T [VTCID]　 车队规模榜
+成员T <VTCID>　　 成员名单
+新闻T <VTCID> [ID] 车队新闻
+DLCT [类型]　　　　DLC 与折扣
+文件T [p]　　　　 TMP / P 服文件清单
+版本T　　　　　　 TMP 版本（纯文本）
+翻译T <文本>　　　翻译（纯文本）
+菜单T　　　　　　 指令表（图片）"""
+
+# 功能词（小写）：命中即「功能名 + T/t」
+WORDS = {"定位", "足迹", "资料", "玩家", "服务器", "在线", "排行",
+         "车队", "车队榜", "成员", "新闻", "版本", "翻译", "dlc", "文件"}
 
 
 class Ctx:
@@ -93,30 +97,43 @@ class Ctx:
 
 
 # ------------------------------------------------------------------ 指令
-def dispatch(ctx: Ctx, text: str) -> Tuple[str, Optional[bytes]]:
-    raw = text.strip()
-    low = raw.lower()
-    for p in ("桃雾eda", "eda", "e-"):
-        if low.startswith(p):
-            raw = raw[len(p):].strip()
-            break
-    else:
-        return "", None
-    if not raw:
-        return HELP_TEXT, None
+def parse(text: str) -> Tuple[Optional[str], List[str]]:
+    """解析「功能名 + T / t」写法；不是本插件的指令就返回 (None, [])。
 
-    head, _, rest = raw.partition(" ")
-    args = [a for a in rest.split() if a]
-    name = head.lower()
+    支持：定位T 5006035 / 定位t 5006035 / 定位 T 5006035 / DLCT / DLC T
+    """
+    raw = (text or "").strip()
+    if not raw:
+        return None, []
+    parts = raw.split(None, 1)
+    head = parts[0]
+    rest = parts[1] if len(parts) > 1 else ""
+    hl = head.lower()
+
+    word = None
+    args_text = ""
+    if len(hl) > 1 and hl[-1] == "t" and hl[:-1] in WORDS:
+        word, args_text = hl[:-1], rest
+    elif hl in WORDS:
+        r = rest.strip()
+        if r[:1] in ("t", "T") and (len(r) == 1 or r[1] in " \u3000"):
+            word, args_text = hl, r[1:].strip()
+    if word is None:
+        return None, []
+    return word, [a for a in args_text.split() if a]
+
+
+def dispatch(ctx: Ctx, text: str) -> Tuple[str, Optional[bytes]]:
+    name, args = parse(text)
+    if name is None:
+        return "", None
 
     try:
-        if name in ("帮助", "help", "?", "菜单"):
-            return HELP_TEXT, None
         if name in ("版本", "ver", "version"):
             return _text_version(ctx), None
         if name in ("翻译", "tr", "translate"):
             return _text_translate(ctx, args), None
-        if name in ("玩家", "player"):
+        if name in ("资料", "玩家", "player"):
             return _text_player(ctx, args), None
 
         if name in ("服务器", "服", "srv", "server"):

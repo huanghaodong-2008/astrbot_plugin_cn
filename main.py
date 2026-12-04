@@ -43,21 +43,13 @@ _EDA = {"mod": None, "ctx": None, "step": ThreadPoolExecutor(max_workers=2)}
 
 
 def _is_eda(text: str) -> bool:
-    t = (text or "").strip()
-    if not t:
+    """是不是「功能名 + T / t」指令（例：定位T 5006035）"""
+    if _EDA["mod"] is None:
         return False
-    low = t.lower()
-    for p in ("桃雾eda", "eda", "e-"):
-        if low.startswith(p):
-            rest = t[len(p):]
-            if rest == "" or rest[0] in " \u3000":
-                return True
-            if rest[0] in "服在定足玩排车成新文翻版帮":
-                return True
-            if rest.lower().startswith("dlc"):
-                return True
-            return False
-    return False
+    try:
+        return _EDA["mod"].parse(text)[0] is not None
+    except Exception:
+        return False
 
 
 
@@ -576,74 +568,74 @@ class CNBridgePlugin(Star):
         """机器人版本与数据来源"""
         if False:
             yield
-    @filter.command("eda", alias={"EDA", "桃雾EDA", "E"})
-    async def eda_0(self, event: AstrMessageEvent):
-        """EDA 数据查询总入口（eda帮助 看清单）"""
+    @filter.command("定位T", alias={"定位t"})
+    async def t_1(self, event: AstrMessageEvent):
+        """玩家实时定位地图卡（功能名后加 T / t）"""
         if False:
             yield
-    @filter.command("EDA定位", alias={"eda定位", "定位"})
-    async def eda_1(self, event: AstrMessageEvent):
-        """玩家实时定位地图卡（坐标+国家城市）"""
-        if False:
-            yield
-    @filter.command("EDA足迹", alias={"eda足迹", "足迹"})
-    async def eda_2(self, event: AstrMessageEvent):
+    @filter.command("足迹T", alias={"足迹t"})
+    async def t_2(self, event: AstrMessageEvent):
         """玩家足迹轨迹卡（可选起止日期）"""
         if False:
             yield
-    @filter.command("EDA玩家", alias={"eda玩家", "TMP资料"})
-    async def eda_3(self, event: AstrMessageEvent):
+    @filter.command("资料T", alias={"资料t", "玩家T", "玩家t"})
+    async def t_3(self, event: AstrMessageEvent):
         """玩家 TMP 资料（纯文本）"""
         if False:
             yield
-    @filter.command("EDA服务器", alias={"eda服务器", "服务器列表"})
-    async def eda_4(self, event: AstrMessageEvent):
+    @filter.command("服务器T", alias={"服务器t"})
+    async def t_4(self, event: AstrMessageEvent):
         """在线服务器列表 / 单服详情"""
         if False:
             yield
-    @filter.command("EDA在线", alias={"eda在线"})
-    async def eda_5(self, event: AstrMessageEvent):
+    @filter.command("在线T", alias={"在线t"})
+    async def t_5(self, event: AstrMessageEvent):
         """各服在线玩家"""
         if False:
             yield
-    @filter.command("EDA排行", alias={"eda排行", "里程排行"})
-    async def eda_6(self, event: AstrMessageEvent):
+    @filter.command("排行T", alias={"排行t"})
+    async def t_6(self, event: AstrMessageEvent):
         """玩家里程排行（总/今日）"""
         if False:
             yield
-    @filter.command("EDA车队", alias={"eda车队"})
-    async def eda_7(self, event: AstrMessageEvent):
+    @filter.command("车队T", alias={"车队t"})
+    async def t_7(self, event: AstrMessageEvent):
         """TMP 车队档案"""
         if False:
             yield
-    @filter.command("EDA车队榜", alias={"eda车队榜", "车队排行"})
-    async def eda_8(self, event: AstrMessageEvent):
+    @filter.command("车队榜T", alias={"车队榜t"})
+    async def t_8(self, event: AstrMessageEvent):
         """车队规模排行"""
         if False:
             yield
-    @filter.command("EDA成员", alias={"eda成员"})
-    async def eda_9(self, event: AstrMessageEvent):
+    @filter.command("成员T", alias={"成员t"})
+    async def t_9(self, event: AstrMessageEvent):
         """车队成员名单"""
         if False:
             yield
-    @filter.command("EDA新闻", alias={"eda新闻"})
-    async def eda_10(self, event: AstrMessageEvent):
+    @filter.command("新闻T", alias={"新闻t"})
+    async def t_10(self, event: AstrMessageEvent):
         """车队新闻列表 / 单条详情"""
         if False:
             yield
-    @filter.command("EDA版本", alias={"eda版本"})
-    async def eda_11(self, event: AstrMessageEvent):
+    @filter.command("版本T", alias={"版本t"})
+    async def t_11(self, event: AstrMessageEvent):
         """TMP 客户端版本（纯文本）"""
         if False:
             yield
-    @filter.command("EDA翻译", alias={"eda翻译"})
-    async def eda_12(self, event: AstrMessageEvent):
+    @filter.command("翻译T", alias={"翻译t"})
+    async def t_12(self, event: AstrMessageEvent):
         """TMP 内置翻译（昵称/封禁理由，纯文本）"""
         if False:
             yield
-    @filter.command("EDA文件", alias={"eda文件", "edaDLC"})
-    async def eda_13(self, event: AstrMessageEvent):
-        """TMP/P服文件清单与 DLC 折扣"""
+    @filter.command("DLCT", alias={"DLCT".lower(), "dlcT"})
+    async def t_13(self, event: AstrMessageEvent):
+        """DLC 与折扣（Steam 价格）"""
+        if False:
+            yield
+    @filter.command("文件T", alias={"文件t"})
+    async def t_14(self, event: AstrMessageEvent):
+        """TMP/P 服文件清单"""
         if False:
             yield
 

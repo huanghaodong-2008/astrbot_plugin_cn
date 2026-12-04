@@ -9,7 +9,7 @@
 set -euo pipefail
 
 PLUGIN=astrbot_plugin_cn
-VER=1.9.8
+VER=1.9.9
 ASTRBOT_DIR="${ASTRBOT_DIR:-/home/user/AstrBot}"
 ZIP_URL="https://github.com/huanghaodong-2008/astrbot_plugin_cn/releases/download/v${VER}/${PLUGIN}-${VER}.zip"
 ZIP_SRC=""
