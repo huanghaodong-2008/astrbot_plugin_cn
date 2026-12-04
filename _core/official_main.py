@@ -1442,8 +1442,18 @@ def _wrapq(d2, text, font, maxw, maxlines=2, sp=0):
         if d2.textlength(cur + ch, font=font) + sp * len(cur) <= maxw:
             cur += ch
         else:
-            out.append(cur)
-            cur = ch
+            if (cur and ch.isascii() and ch.isalnum()
+                    and cur[-1].isascii() and cur[-1].isalnum()):
+                j = max(cur.rfind(" "), cur.rfind("|"))
+                if j > 0:
+                    out.append(cur[:j + 1].rstrip())
+                    cur = cur[j + 1:] + ch
+                else:
+                    out.append(cur)
+                    cur = ch
+            else:
+                out.append(cur)
+                cur = ch
             if len(out) >= maxlines:
                 break
     if cur:
