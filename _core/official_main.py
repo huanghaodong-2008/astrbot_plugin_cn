@@ -734,7 +734,17 @@ def _cache_write(kind, key, body, ctype):
 
 
 async def fetch_img(session, path, kind=None, key=None):
-    """取头像/封面：先读本地缓存 → 再走网络（UA + 跟随 307 + 重试）→ 成功即写缓存"""
+    """取头像/封面：先读本地缓存 → 再走网络（UA + 跟随 307 + 重试）→ 成功即写缓存
+
+    取图链路说明（重要）：
+      数据接口 https://cntir.ltchedui.com/api/users/{id} 只返回 avatar/cover 的字符串路径
+      （形如 /uploads/avatar/202611_xxx.png），接口本身不返回图片二进制。
+      主域 /uploads/* 会 307 跳到图床 dl-cntir.ltchedui.com（又拍云 CDN），图片实体只在该 CDN。
+      若该 CDN 在当前网络下不可达（HTTP/2 PROTOCOL_ERROR / 连接被断开），这里会返回 None，
+      卡片自动退回“昵称首字”圆形占位，不影响其它字段渲染。
+      取到过一次就会写进 data/plugins/cn_img_cache/<玩家ID|车队ID>/avatar.png|cover.jpg，
+      之后即使 CDN 再次不可用也直接用本地缓存，不再走网络。
+    """
     if not path:
         return _cache_read(kind, key)
     cached = _cache_read(kind, key)
@@ -1527,7 +1537,7 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
             d.text((PAD + f(4), y + f(4)), note, font=f_note, fill=(128, 134, 146))
         name, ver, author, qqgroup = _card_meta()
         f_foot = _font(f(21))
-        d.text((PAD, h - f(66)), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - f(66)), "鹿途商洛研发 · 数据来自平台公开接口 · %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
         d.text((PAD, h - f(30)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
@@ -1547,7 +1557,7 @@ def render_vtc_list(d, page=1, rank=False):
     seg = items[(page - 1) * per: page * per] if not rank else items[:15]
     rows = []
     for i, x in enumerate(seg, 1 + (page - 1) * per if not rank else 1):
-        col = _hex_rgb(x.get("color"), (150, 200, 255))
+        col = (150, 200, 255)
         rows.append(("%d. %s" % (i, x.get("name", "?")),
                      "%s 人%s" % (x.get("members", 0), " · 招募中" if x.get("recruiting") else ""), col,
                      "官方认证" if (x.get("verified") or is_certified(x.get("id"))) else None))
@@ -1631,7 +1641,7 @@ def render_ann(d):
             y += bh + f(12)
         name, ver, author, qqgroup = _card_meta()
         f_foot = _font(f(21))
-        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自平台公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
         d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
@@ -1681,7 +1691,9 @@ def render_team(d, avatars=None):
         img = Image.new("RGB", (W * S, hl * S), (11, 13, 17))
         d2 = ImageDraw.Draw(img)
         d2.rectangle([0, 0, W * S, 5 * S], fill=(216, 178, 106))
-        d2.text((PAD * S + 2 * S, 26 * S), "CNTIR 团队职位", font=f_title, fill=(238, 241, 246))
+        _lw = _paste_brand(img, PAD * S + 2 * S, 22 * S, 40 * S) or 0
+        _tx = PAD * S + 2 * S + (_lw + 12 * S if _lw else 0)
+        d2.text((_tx, 26 * S), "团队职位", font=f_title, fill=(238, 241, 246))
         d2.text((PAD * S + 4 * S, 92 * S), "共 %d 个职位 · %d 位成员 · 色条为官方分级" % (len(blocks), n_mem),
                 font=f_sub, fill=(150, 158, 172))
         y = 144
@@ -1721,6 +1733,9 @@ def render_team(d, avatars=None):
                         pass
                 else:
                     d2.ellipse([ax * S, ay * S, (ax + AV) * S, (ay + AV) * S], outline=(56, 62, 76), width=S)
+                    _ch = (str(m.get("name") or "?")[:1]).upper()
+                    d2.text(((ax + AV / 2) * S, (ay + AV / 2) * S), _ch,
+                            font=_font(26 * S, True), fill=(150, 160, 180), anchor="mm")
                 tx = ax + AV + 14
                 avail = (cx + CW - 12) - tx
                 tg = m.get("tag") or ""
@@ -1750,7 +1765,7 @@ def render_team(d, avatars=None):
                 d2.text((tx * S, (cy + 73) * S), sub, font=f_since, fill=(138, 146, 160), anchor="lm")
             y += max(1, (len(mem) + 1) // 2) * (CH + GY) + 14
         d2.line([PAD * S, (hl - 74) * S, (W - PAD) * S, (hl - 74) * S], fill=(36, 41, 52), width=S)
-        d2.text((PAD * S, (hl - 56) * S), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
+        d2.text((PAD * S, (hl - 56) * S), "鹿途商洛研发 · 数据来自平台公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
         name, ver, author, qqgroup = _card_meta()
         d2.text((PAD * S, (hl - 28) * S), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
@@ -1813,7 +1828,7 @@ def render_stats_card(st):
             y += im.height + f(14)
         name, ver, author, qqgroup = _card_meta()
         f_foot = _font(f(21))
-        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自平台公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
         d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
@@ -1902,7 +1917,7 @@ def render_menu_card(help_text):
         _brand = "功能菜单"
         d.text((_tx, 38 + 25), _brand,
                font=_fit_title_font(d, _brand, 54, W - PAD - _tx), fill=(244, 247, 252), anchor="lm")
-        d.text((PAD, 118), "CN 平台全部功能 · 发「菜单」回主菜单 · 共 %d 条" % n_rows,
+        d.text((PAD, 118), "全部功能 · 发「菜单」回主菜单 · 共 %d 条" % n_rows,
                font=_font(26), fill=(150, 158, 172))
 
         y = 196
@@ -2096,7 +2111,7 @@ def _icon_color(label):
     return C_ROW_ICON[sum(ord(c) for c in label[:2]) % len(C_ROW_ICON)]
 
 
-FOOT_SRC = "数据来自 CNTIR 公开接口 · cntir.ltchedui.com"
+FOOT_SRC = "数据来自平台公开接口 · cntir.ltchedui.com"
 FOOT_TAG = "CNTIR"
 
 
@@ -2241,7 +2256,7 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
 
         name, ver, author, qqgroup = _card_meta()
         fy = H - M - foot_h + 22
-        d.text((card_x0 + PAD, fy), "%s · 数据来自 CNTIR 平台  %s" % (name, _now_txt()), font=f_foot, fill=(168, 176, 190))
+        d.text((card_x0 + PAD, fy), "%s · 数据来自平台公开接口  %s" % (name, _now_txt()), font=f_foot, fill=(168, 176, 190))
         d.text((card_x0 + PAD, fy + 46), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(168, 176, 190))
 
         buf = io.BytesIO()
