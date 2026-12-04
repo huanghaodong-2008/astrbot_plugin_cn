@@ -68,6 +68,115 @@ def _resolve_data_dir():
 DATA_DIR = _resolve_data_dir()
 LOG_DIR = os.path.join(DATA_DIR, "logs")
 BIND_PATH = os.path.join(DATA_DIR, "bindings.json")
+
+
+
+def _resolve_bind_file():
+    """绑定名单固定存到 AstrBot 的 data 根目录，插件升级/重装都不碰这个文件。
+
+    优先级：环境变量 CN_BIND_FILE > <AstrBot data>/cn_bindings.json > 插件内旧位置
+    """
+    env = (os.environ.get("CN_BIND_FILE") or "").strip()
+    if env:
+        return os.path.abspath(env)
+    # 从插件自身位置反推：<data>/plugins/astrbot_plugin_cn/_core → <data>
+    try:
+        cand = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(BASE_DIR))))
+        if os.path.isdir(os.path.join(cand, "plugins")):
+            return os.path.join(cand, "cn_bindings.json")
+    except Exception:
+        pass
+    try:
+        from astrbot.core.utils.astrbot_path import get_astrbot_data_path
+
+        root = get_astrbot_data_path()
+        if root:
+            return os.path.join(root, "cn_bindings.json")
+    except Exception:
+        pass
+    return os.path.join(DATA_DIR, "bindings.json")
+
+
+BIND_FILE = _resolve_bind_file()
+BIND_TXT = os.path.join(os.path.dirname(BIND_FILE), "CN绑定名单.txt")
+
+
+def _migrate_bind():
+    """首次升级：把旧的 plugin_data/bindings.json 复制到独立文件，只补缺失。"""
+    try:
+        old = os.path.join(DATA_DIR, "bindings.json")
+        if os.path.abspath(old) == os.path.abspath(BIND_FILE):
+            return
+        if not os.path.isfile(old):
+            return
+        if not os.path.exists(BIND_FILE):
+            os.makedirs(os.path.dirname(BIND_FILE), exist_ok=True)
+            shutil.copy2(old, BIND_FILE)
+            log("绑定名单已迁移到独立文件：" + BIND_FILE)
+        # 名单 txt 还没生成过就补一份，方便直接打开改
+        if not os.path.exists(BIND_TXT):
+            _dump_bind_txt(load_json(BIND_FILE, {}) or {})
+    except Exception:
+        pass
+
+
+def _dump_bind_txt(b):
+    """把绑定名单导出成看得懂的 txt，方便直接看/备份。"""
+    try:
+        os.makedirs(os.path.dirname(BIND_TXT), exist_ok=True)
+        with io.open(BIND_TXT, "w", encoding="utf-8") as f:
+            f.write("# CNTIR 绑定名单（QQ号 <Tab> CN编号，一行一个）\n")
+            f.write("# 直接改这个文件保存即可，机器人下次查询会按新内容走\n")
+            for k, v in sorted(b.items(), key=lambda x: str(x[0])):
+                f.write("%s\t%s\n" % (k, v))
+    except Exception:
+        pass
+
+
+def _parse_bind_txt():
+    """用户手工改过 txt 时，按 txt 重建名单。"""
+    b = {}
+    try:
+        for line in io.open(BIND_TXT, encoding="utf-8"):
+            s0 = line.strip().replace("，", " ").replace(",", " ").replace("\t", " ")
+            if not s0 or s0.startswith("#"):
+                continue
+            parts = s0.split()
+            if len(parts) >= 2 and parts[1].isdigit():
+                b[str(parts[0]).strip()] = parts[1]
+    except Exception:
+        pass
+    return b
+
+
+def load_bindings():
+    """每次查询都从这个文件取编号；txt 比 json 新时以 txt 为准。"""
+    try:
+        if os.path.isfile(BIND_TXT) and os.path.isfile(BIND_FILE):
+            if os.path.getmtime(BIND_TXT) > os.path.getmtime(BIND_FILE) + 0.5:
+                b = _parse_bind_txt()
+                if b:
+                    save_json(BIND_FILE, b)
+                    return b
+    except Exception:
+        pass
+    try:
+        b = load_json(BIND_FILE, {})
+        return b if isinstance(b, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_bindings(b):
+    try:
+        os.makedirs(os.path.dirname(BIND_FILE), exist_ok=True)
+        save_json(BIND_FILE, b)
+    except Exception:
+        log("写绑定名单失败：" + traceback.format_exc(limit=2))
+    _dump_bind_txt(b)
+
+
+BIND_PATH = BIND_FILE
 MS_PATH = os.path.join(DATA_DIR, "milestone.json")
 PUSH_PATH = os.path.join(DATA_DIR, "push_state.json")
 
@@ -120,6 +229,7 @@ def ensure_dirs():
     os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(LOG_DIR, exist_ok=True)
     _migrate_legacy_data()
+    _migrate_bind()
 
 
 def load_json(path, default):
@@ -261,8 +371,8 @@ def render_card(title, body):
         lines = _wrap(probe, body, f_text, inner)
         lh = 44
         head = 92
-        h = 14 + head + 20 + len(lines) * lh + PAD + 14
-        h = max(h, 240)
+        h = 14 + head + 20 + len(lines) * lh + PAD + 48
+        h = max(h, 260)
         img = Image.new("RGB", (CARD_W, h), (12, 14, 20))
         d = ImageDraw.Draw(img)
         d.rounded_rectangle([12, 12, CARD_W - 12, h - 12], radius=26, fill=(25, 29, 42))
@@ -280,7 +390,8 @@ def render_card(title, body):
             d.text((PAD, y), ln, font=f_text, fill=(224, 230, 246))
             y += lh
         if "数据来源" not in str(body):
-            d.text((PAD, h - 14 - 38), "数据来源 cntir.ltchedui.com", font=_font(22), fill=(110, 124, 160))
+            d.text((PAD, h - 14 - 34), "数据来源 cntir.ltchedui.com", font=_font(21),
+                   fill=(170, 179, 194))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
         return buf.getvalue()
@@ -695,7 +806,7 @@ def _sp_text(d, x, cy, text, font, fill, sp=1.0):
 
 
 def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=None,
-                     logo=None, cover=None, logo_text="CN"):
+                     logo=None, cover=None, logo_text="CN", brand_head=False):
     """档案卡：封面图 + 圆形头像 + 红标题 + 4 数据块 + 分区 + 简介 + 页脚"""
     if Image is None:
         return None
@@ -763,21 +874,27 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
 
         # 头像
         ax, ay, r = PAD + 60, cover_h - 30, 50
-        d.ellipse([ax - r - 5, ay - r - 5, ax + r + 5, ay + r + 5], fill=(238, 241, 246))
-        av = _circle_img(logo, r * 2) if logo else None
-        if av:
-            img.paste(av, (ax - r, ay - r), av)
+        if brand_head:
+            _lx, _ly, _lh = PAD + 28, cover_h - 58, 36
+            _lg_w = _paste_brand(img, _lx, _ly, _lh) or 0
+            _title_x = _lx + (_lg_w + 20 if _lg_w else 0)
         else:
-            t = _sani(logo_text or "?")[:1] or "?"
-            fc = _init_color(t)
-            d.ellipse([ax - r, ay - r, ax + r, ay + r], fill=fc)
-            f_ch = _font(46, True)
-            twch = _txt_w(d, t, f_ch)
-            d.text((ax - twch / 2, ay - 30), t, font=f_ch, fill=(255, 255, 255))
+            d.ellipse([ax - r - 5, ay - r - 5, ax + r + 5, ay + r + 5], fill=(238, 241, 246))
+            av = _circle_img(logo, r * 2) if logo else None
+            if av:
+                img.paste(av, (ax - r, ay - r), av)
+            else:
+                t = _sani(logo_text or "?")[:1] or "?"
+                fc = _init_color(t)
+                d.ellipse([ax - r, ay - r, ax + r, ay + r], fill=fc)
+                f_ch = _font(46, True)
+                twch = _txt_w(d, t, f_ch)
+                d.text((ax - twch / 2, ay - 30), t, font=f_ch, fill=(255, 255, 255))
+            _title_x = ax + r + 27
 
-        d.text((ax + r + 27, cover_h - 39), title, font=_font(36, True), fill=(8, 9, 12))
-        d.text((ax + r + 26, cover_h - 40), _sani(title), font=_font(36, True), fill=(216, 178, 106))
-        d.text((ax + r + 28, cover_h + 4), _sani(subtitle), font=_font(25), fill=(150, 156, 168))
+        d.text((_title_x + 1, cover_h - 39), title, font=_font(36, True), fill=(8, 9, 12))
+        d.text((_title_x, cover_h - 40), _sani(title), font=_font(36, True), fill=(216, 178, 106))
+        d.text((_title_x + 2, cover_h + 4), _sani(subtitle), font=_font(25), fill=(168, 176, 190))
 
         if pill:
             f_p = _font(22, True)
@@ -902,11 +1019,12 @@ def render_user_card(u, logo=None, cover=None):
     is_staff = bool(u.get("position")) or (u.get("role") or "").startswith(("support", "admin", "manage"))
     pill = "CNTIR 工作人员" if is_staff else None
     status = ("在线", (150, 200, 255)) if u.get("online") else ("不在线", (150, 156, 168))
-    return _compose_archive("CNTIR 玩家档案",
+    return _compose_archive("玩家档案",
                             "账号 %s · %s" % (u.get("id", "?"), u.get("name", "?")),
                             pill, status, tiles, sections,
                             u.get("about") or u.get("intro"), logo, cover,
-                            logo_text=(u.get("name") or "CN")[:1])
+                            logo_text=(u.get("name") or "CN")[:1],
+                            brand_head=True)
 
 
 ROLE_NAME_COLOR = {
@@ -1754,15 +1872,15 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
         f_foot = _font(30)
         f_body = _font(36)
 
-        cx, cy = card_x0 + PAD + 56, M + 40 + 56
-        ic = _icon_color(title)
-        d.ellipse([cx - 56, cy - 56, cx + 56, cy + 56], fill=ic)
-        badge = _badge_char(title)
-        bw = _txt_w(d, badge, _font(46, True))
-        d.text((cx - bw / 2, cy - 34), badge, font=_font(46, True), fill=(255, 255, 255))
-
-        d.text((cx + 96, M + 42), title or "", font=f_title, fill=(238, 241, 246))
-        d.text((cx + 100, M + 128), subtitle or "", font=f_sub, fill=(150, 158, 172))
+        # 左上角统一 CNTIR logo（原来的彩色圆 + 单字徽章已去掉）
+        _lg_w = _paste_brand(img, card_x0 + PAD, M + 40 + 10, 86) or 0
+        _tx = card_x0 + PAD + (_lg_w + 28 if _lg_w else 0)
+        _cy = M + 40 + 10 + 43
+        _maxw = card_x1 - PAD - 320 - _tx
+        d.text((_tx, _cy - 22), title or "", anchor="lm",
+               font=_fit_title_font(d, title or "", 56, max(220, _maxw)),
+               fill=(238, 241, 246))
+        d.text((_tx, _cy + 44), subtitle or "", font=f_sub, fill=(158, 166, 180), anchor="lm")
         if pill:
             pw = _txt_w(d, pill, f_sub) + 56
             d.rounded_rectangle([card_x1 - PAD - pw, M + 46, card_x1 - PAD, M + 116], radius=36, fill=(228, 70, 74))
@@ -1793,8 +1911,8 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
 
         name, ver, author, qqgroup = _card_meta()
         fy = H - M - foot_h + 22
-        d.text((card_x0 + PAD, fy), "%s · 数据来自 CNTIR 平台  %s" % (name, _now_txt()), font=f_foot, fill=(152, 160, 175))
-        d.text((card_x0 + PAD, fy + 46), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        d.text((card_x0 + PAD, fy), "%s · 数据来自 CNTIR 平台  %s" % (name, _now_txt()), font=f_foot, fill=(168, 176, 190))
+        d.text((card_x0 + PAD, fy + 46), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(168, 176, 190))
 
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
@@ -2711,7 +2829,7 @@ async def handle(session, uid, text):
         return fmt_rules(await api_get(session, "pages/rules"))
 
     if t in ("我的车队", "我的队", "车队我"):
-        bid = load_json(BIND_PATH, {}).get(uid)
+        bid = load_bindings().get(uid)
         vid = None
         if bid:
             d = await api_get(session, "users/{}".format(bid))
@@ -2728,7 +2846,7 @@ async def handle(session, uid, text):
         kw = (m.group(1) or "").strip()
         vid = None
         if not kw:
-            bid = load_json(BIND_PATH, {}).get(uid)
+            bid = load_bindings().get(uid)
             if not bid:
                 return "你还没绑定 CN 编号。先发「绑定 <CN编号>」，或「我的车队 <车队名>」直接查。"
             u = await api_get(session, "users/{}".format(bid))
@@ -2748,17 +2866,17 @@ async def handle(session, uid, text):
         return fmt_vtc_detail(d)
 
     if t in ("我的", "我的档案", "我的绑定", "我的C", "查询", "查我", "我的查询"):
-        bid = load_json(BIND_PATH, {}).get(uid)
+        bid = load_bindings().get(uid)
         if not bid:
             return "你还没绑定 CN 编号。发「绑定 <CN编号>」就行，编号就是平台上你的 ID。"
         d = await api_get(session, "users/{}".format(bid))
         note_card("user", d)
         return fmt_user(d)
     if t in ("解绑", "取消绑定"):
-        b = load_json(BIND_PATH, {})
+        b = load_bindings()
         if uid in b:
             b.pop(uid, None)
-            save_json(BIND_PATH, b)
+            save_bindings(b)
             return "已解绑。"
         return "你本来就没绑定。"
 
@@ -2768,9 +2886,9 @@ async def handle(session, uid, text):
         d = await api_get(session, "users/{}".format(cid))
         if "_error" in d or not d.get("id"):
             return "CN 编号 {} 查不到，去平台看一眼自己的 ID 再来绑。".format(cid)
-        b = load_json(BIND_PATH, {})
+        b = load_bindings()
         b[uid] = str(d.get("id"))
-        save_json(BIND_PATH, b)
+        save_bindings(b)
         return "绑定成功：{}（CN ID {}）。以后发「我的」就行。".format(d.get("name", "?"), d.get("id"))
 
     m = RE_USER.match(t)
