@@ -580,7 +580,7 @@ def render_card(title, body):
         _lw = _paste_brand(img, pad, m + f(24), f(40))
         _tx = pad + (_lw + f(16) if _lw else 0)
         _brand = _sani(title) if title else "查询结果"
-        d.text((_tx, m + f(24) + f(20)), _brand,
+        d.text((_tx, m + f(24) + f(20) - f(3)), _brand,
                font=_fit_title_font(d, _brand, f(42), W - pad - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
         y = m + head + f(18)
@@ -1504,7 +1504,7 @@ def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无�
         _lw = _paste_brand(img, PAD + f(2), f(24), f(40))
         _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
         _brand = _sani(title) if title else "列表"
-        d.text((_tx, f(24) + f(20)), _brand,
+        d.text((_tx, f(24) + f(20) - f(3)), _brand,
                font=_fit_title_font(d, _brand, f(42), W - PAD - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
         sub_txt = subtitle or ""
@@ -1628,7 +1628,7 @@ def render_ann(d):
         _lw = _paste_brand(img, PAD + f(2), f(26), f(40))
         _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
         _brand = "站内公告"
-        d.text((_tx, f(26) + f(20)), _brand,
+        d.text((_tx, f(26) + f(20) - f(3)), _brand,
                font=_fit_title_font(d, _brand, f(42), W - PAD - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
         d.text((PAD + f(6), f(104)), "共 %d 条 · 官方发布" % len(items), font=f_sub, fill=(150, 158, 172))
@@ -1701,9 +1701,12 @@ def render_team(d, avatars=None):
         img = Image.new("RGB", (W * S, hl * S), (11, 13, 17))
         d2 = ImageDraw.Draw(img)
         d2.rectangle([0, 0, W * S, 5 * S], fill=(216, 178, 106))
-        _lw = _paste_brand(img, PAD * S + 2 * S, 22 * S, 40 * S) or 0
-        _tx = PAD * S + 2 * S + (_lw + 12 * S if _lw else 0)
-        d2.text((_tx, 26 * S), "团队职位", font=f_title, fill=(238, 241, 246))
+        _lg_h = 40 * S
+        _lg_y = 22 * S
+        _lw = _paste_brand(img, PAD * S + 2 * S, _lg_y, _lg_h) or 0
+        _tx = PAD * S + 2 * S + (_lw + 14 * S if _lw else 0)
+        d2.text((_tx, _lg_y + _lg_h // 2 - 3 * S), "团队职位", font=f_title,
+                fill=(238, 241, 246), anchor="lm")
         d2.text((PAD * S + 4 * S, 92 * S), "共 %d 个职位 · %d 位成员 · 色条为官方分级" % (len(blocks), n_mem),
                 font=f_sub, fill=(150, 158, 172))
         y = 144
@@ -1823,7 +1826,7 @@ def render_stats_card(st):
         _lw = _paste_brand(img, PAD + f(2), f(26), f(40))
         _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
         _brand = "平台总览"
-        d.text((_tx, f(26) + f(20)), _brand,
+        d.text((_tx, f(26) + f(20) - f(3)), _brand,
                font=_fit_title_font(d, _brand, f(42), W - PAD - _tx - f(20)),
                fill=(244, 247, 252), anchor="lm")
         d.text((PAD + f(6), f(104)), "实时数据 · %s" % _now_txt(), font=_font(f(24)), fill=(150, 158, 172))
@@ -2033,7 +2036,7 @@ def render_sign_card(txt):
 
         _lw = _paste_brand(img, PAD, 44, 46)
         _tx = PAD + (_lw + 16 if _lw else 0)
-        d.text((_tx, 44 + 23), "每日签到", font=_font(26, True), fill=(238, 241, 246), anchor="lm")
+        d.text((_tx, 44 + 23 - 8), "每日签到", font=_font(26, True), fill=(238, 241, 246), anchor="lm")
         d.text((PAD, 108), "今日已签到" if done else "签到成功", font=_font(56, True), fill=C_TXT)
 
         wk = "一二三四五六日"[today.weekday()]
@@ -2230,12 +2233,12 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
         _cy = M + 40 + 10 + 43
         _maxw = card_x1 - PAD - 320 - _tx
         _brand = _sani(title) if title else "操作结果"
-        d.text((_tx, _cy - 22), _brand, anchor="lm",
+        d.text((_tx, _cy - 2), _brand, anchor="lm",
                font=_fit_title_font(d, _brand, 56, max(220, _maxw)),
                fill=(238, 241, 246))
         _sub_txt = subtitle or ""
         if _sub_txt:
-            d.text((_tx, _cy + 44), _sub_txt, font=f_sub, fill=(158, 166, 180), anchor="lm")
+            d.text((_tx, _cy + 54), _sub_txt, font=f_sub, fill=(158, 166, 180), anchor="lm")
         if pill:
             pw = _txt_w(d, pill, f_sub) + 56
             d.rounded_rectangle([card_x1 - PAD - pw, M + 46, card_x1 - PAD, M + 116], radius=36, fill=(228, 70, 74))
