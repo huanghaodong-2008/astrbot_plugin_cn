@@ -322,7 +322,7 @@ try:
     def _text_strong(self, xy, text, *args, **kwargs):
         f = kwargs.get("font")
         fill = kwargs.get("fill")
-        if (f is not None and 21 <= getattr(f, "size", 99) <= 30
+        if (f is not None and 16 <= getattr(f, "size", 99) <= 34
                 and "stroke_width" not in kwargs
                 and isinstance(fill, (tuple, list))):
             kwargs["stroke_width"] = 1
@@ -656,9 +656,9 @@ def _contain_img(data, w, h):
 
 
 def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val):
-    pad = 24
-    row_h = 48
-    head_h = 56
+    pad = 26
+    row_h = 56
+    head_h = 62
     h = pad + head_h + len(rows) * row_h + pad + 2
     img = Image.new("RGB", (x0 and 1 or 1, 1), (0, 0, 0))
     img = Image.new("RGB", (x1 - x0, h), (0, 0, 0))
@@ -668,12 +668,12 @@ def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val):
     d.text((26, 12), title, font=f_sec, fill=(238, 241, 246))
     y = pad + head_h - 6
     for lab, val, vcol in rows:
-        d.text((26, y), _sani(lab), font=f_lab, fill=(176, 184, 196))
+        d.text((26, y), _sani(lab), font=f_lab, fill=(198, 205, 216))
         if val:
             val = _sani(val)
-            max_vw = x1 - x0 - 26 - 190
+            max_vw = x1 - x0 - 26 - 214
             if _txt_w(d, val, f_val) > max_vw:
-                d.text((26, y + row_h - 6), val, font=_font(21), fill=vcol or (238, 241, 246))
+                d.text((26, y + row_h - 6), val, font=_font(24), fill=vcol or (238, 241, 246))
             else:
                 vw = _txt_w(d, val, f_val)
                 d.text((x1 - x0 - 22 - vw, y), val, font=f_val, fill=vcol or (238, 241, 246))
@@ -736,8 +736,8 @@ def _stat_tile(w, h, color, value, unit, caption):
     d.rounded_rectangle([8, 14, 11, h - 15], radius=2, fill=color)
     v, u = str(value), (str(unit) if unit else "")
     maxw = w - 42
-    size = 38
-    while size > 20:
+    size = 42
+    while size > 22:
         f_v, f_u = _font(size, True), _font(max(16, size - 12))
         if _txt_w(d, v, f_v) + (_txt_w(d, u, f_u) + 6 if u else 0) <= maxw:
             break
@@ -759,10 +759,10 @@ def _stat_tile(w, h, color, value, unit, caption):
         for i, ln in enumerate(lines[:2]):
             d.text((20, y0 + i * lh), ln, font=ff, fill=color)
     else:
-        d.text((20, 10 + (38 - size)), v, font=f_v, fill=color)
+        d.text((20, 12 + (42 - size)), v, font=f_v, fill=color)
         if u:
-            d.text((20 + _txt_w(d, v, f_v) + 6, 10 + (38 - size) + 16), u, font=f_u, fill=color)
-    d.text((20, h - 40), str(caption), font=_font(23), fill=(150, 156, 168))
+            d.text((20 + _txt_w(d, v, f_v) + 6, 12 + (42 - size) + 17), u, font=f_u, fill=color)
+    d.text((20, h - 46), str(caption), font=_font(25), fill=(178, 186, 199))
     return img
 
 
@@ -821,9 +821,9 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             except Exception:
                 cover_h = 196
 
-        f_sec = _font(28, True)
-        f_lab = _font(24)
-        f_val = _font(25, True)
+        f_sec = _font(31, True)
+        f_lab = _font(27)
+        f_val = _font(28, True)
         sec_imgs = []
         for title_s, color, rows in sections:
             im = _sec(W, PAD, W - PAD, title_s, color, rows, f_sec, f_lab, f_val)
@@ -848,7 +848,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                 dd.text((22, yy), ln, font=f_in, fill=(206, 213, 224))
                 yy += 38
             sec_imgs.append(im)
-        h = cover_h + (436 if brand_head else 338) + sum(i.height + 14 for i in sec_imgs)
+        h = cover_h + (452 if brand_head else 368) + sum(i.height + 14 for i in sec_imgs)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
 
@@ -903,13 +903,13 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             d.text((_title_x + 1, _ly + _lh + 22), _sani(subtitle), font=_font(26),
                    fill=(184, 192, 206), anchor="lm")
         else:
-            d.text((_title_x + 1, cover_h - 39), title, font=_font(36, True), fill=(8, 9, 12))
-            d.text((_title_x, cover_h - 40), _sani(title), font=_font(36, True), fill=(216, 178, 106))
-            d.text((_title_x + 2, cover_h + 4), _sani(subtitle), font=_font(25), fill=(168, 176, 190))
+            d.text((_title_x + 1, cover_h - 46), title, font=_font(41, True), fill=(8, 9, 12))
+            d.text((_title_x, cover_h - 47), _sani(title), font=_font(41, True), fill=(216, 178, 106))
+            d.text((_title_x + 2, cover_h + 4), _sani(subtitle), font=_font(28), fill=(188, 196, 210))
 
         if pill:
-            f_p = _font(22, True)
-            SP, bw, pg, hh, pad = 1.0, 3, 12, 42, 19
+            f_p = _font(24, True)
+            SP, bw, pg, hh, pad = 1.0, 3, 12, 46, 19
             txt = _sani(pill)
             tw = int(_sp_text_w(d, txt, f_p, SP))
             pw = bw + pg + tw + pad * 2 - 8
@@ -929,14 +929,14 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             od.line([hh // 2, 1, pw - hh // 2, 1], fill=(255, 196, 196, 34), width=1)
             od.rounded_rectangle([pad, hh // 2 - 9, pad + bw, hh // 2 + 9], radius=2, fill=(255, 90, 98, 232))
             _sp_text(od, pad + bw + pg, hh // 2, txt, f_p, (255, 150, 152, 255), SP)
-            img.paste(ov, (W - PAD - pw, (cover_h + 26 if brand_head else cover_h - 49)), ov)
+            img.paste(ov, (W - PAD - pw, (cover_h + 26 if brand_head else cover_h - 53)), ov)
         if status_pill:
             txt, col = status_pill
-            f_s = _font(21)
+            f_s = _font(23)
             SP2 = 0.8
             t2 = _sani(txt)
             tw2 = int(_sp_text_w(d, t2, f_s, SP2))
-            ph, dotx, tx = 40, 20, 31
+            ph, dotx, tx = 44, 20, 32
             pw2 = tx + tw2 + 19
             ov2 = Image.new("RGBA", (pw2, ph), (0, 0, 0, 0))
             gd = ImageDraw.Draw(ov2)
@@ -952,20 +952,20 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
         gap = 12
         tw2 = (W - PAD * 2 - gap * (n - 1)) // n
         for i, (val, unit, cap, color) in enumerate(tiles):
-            img.paste(_stat_tile(tw2, 104, color, val, unit, cap), (PAD + i * (tw2 + gap), y))
-        y += 134 if brand_head else 118
+            img.paste(_stat_tile(tw2, 118, color, val, unit, cap), (PAD + i * (tw2 + gap), y))
+        y += 148 if brand_head else 132
 
         for im in sec_imgs:
             img.paste(im, (PAD, y))
             y += im.height + 14
 
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(22)
-        d.text((PAD, h - 74), "鹿途商洛研发 · " + FOOT_SRC,
+        f_foot = _font(24)
+        d.text((PAD, h - 80), "鹿途商洛研发 · cntir.ltchedui.com",
                font=f_foot, fill=(174, 182, 196))
         rw = _txt_w(d, FOOT_TAG, f_foot)
-        d.text((W - PAD - rw, h - 72), FOOT_TAG, font=f_foot, fill=(160, 206, 255))
-        d.text((PAD, h - 40), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(174, 182, 196))
+        d.text((W - PAD - rw, h - 78), FOOT_TAG, font=f_foot, fill=(160, 206, 255))
+        d.text((PAD, h - 42), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(190, 197, 210))
 
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=1)
@@ -1044,7 +1044,7 @@ def render_user_card(u, logo=None, cover=None, sign=None):
                             pill, status, tiles, sections,
                             u.get("about") or u.get("intro"), logo, cover,
                             logo_text=(u.get("name") or "CN")[:1],
-                            brand_head=True)
+                            brand_head=False)
 
 
 ROLE_NAME_COLOR = {
