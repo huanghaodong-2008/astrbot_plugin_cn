@@ -875,26 +875,26 @@ def _contain_img(data, w, h):
 
 def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val):
     pad = 26
-    row_h = 56
-    head_h = 62
+    row_h = 64
+    head_h = 66
     h = pad + head_h + len(rows) * row_h + pad + 2
     img = Image.new("RGB", (x0 and 1 or 1, 1), (0, 0, 0))
     img = Image.new("RGB", (x1 - x0, h), (0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, x1 - x0 - 1, h - 1], radius=14, fill=(22, 25, 32), outline=(34, 39, 49), width=1)
+    d.rounded_rectangle([0, 0, x1 - x0 - 1, h - 1], radius=14, fill=(24, 27, 35), outline=(38, 43, 54), width=1)
     d.rounded_rectangle([9, 16, 12, h - 17], radius=2, fill=color)
-    d.text((26, 12), title, font=f_sec, fill=(238, 241, 246))
+    d.text((26, 12), title, font=f_sec, fill=(244, 247, 252))
     y = pad + head_h - 6
     for lab, val, vcol in rows:
-        d.text((26, y), _sani(lab), font=f_lab, fill=(198, 205, 216))
+        d.text((26, y), _sani(lab), font=f_lab, fill=(216, 223, 234))
         if val:
             val = _sani(val)
-            max_vw = x1 - x0 - 26 - 214
+            max_vw = x1 - x0 - 26 - 226
             if _txt_w(d, val, f_val) > max_vw:
-                d.text((26, y + row_h - 6), val, font=_font(24), fill=vcol or (238, 241, 246))
+                d.text((26, y + row_h - 6), val, font=_font(26, True), fill=vcol or (250, 252, 255))
             else:
                 vw = _txt_w(d, val, f_val)
-                d.text((x1 - x0 - 22 - vw, y), val, font=f_val, fill=vcol or (238, 241, 246))
+                d.text((x1 - x0 - 22 - vw, y), val, font=f_val, fill=vcol or (250, 252, 255))
         y += row_h
     return img
 
@@ -980,7 +980,7 @@ def _stat_tile(w, h, color, value, unit, caption):
         d.text((20, 12 + (42 - size)), v, font=f_v, fill=color)
         if u:
             d.text((20 + _txt_w(d, v, f_v) + 6, 12 + (42 - size) + 17), u, font=f_u, fill=color)
-    d.text((20, h - 46), str(caption), font=_font(25), fill=(178, 186, 199))
+    d.text((20, h - 52), str(caption), font=_font(28, True), fill=(206, 213, 226))
     return img
 
 
@@ -1039,9 +1039,9 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             except Exception:
                 cover_h = 196
 
-        f_sec = _font(31, True)
-        f_lab = _font(27)
-        f_val = _font(28, True)
+        f_sec = _font(34, True)
+        f_lab = _font(30, True)
+        f_val = _font(31, True)
         sec_imgs = []
         for title_s, color, rows in sections:
             im = _sec(W, PAD, W - PAD, title_s, color, rows, f_sec, f_lab, f_val)
@@ -1066,7 +1066,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                 dd.text((22, yy), ln, font=f_in, fill=(206, 213, 224))
                 yy += 38
             sec_imgs.append(im)
-        h = cover_h + (452 if brand_head else 368) + sum(i.height + 14 for i in sec_imgs)
+        h = cover_h + (468 if brand_head else 384) + sum(i.height + 14 for i in sec_imgs)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
 
@@ -1171,8 +1171,8 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
         gap = 12
         tw2 = (W - PAD * 2 - gap * (n - 1)) // n
         for i, (val, unit, cap, color) in enumerate(tiles):
-            img.paste(_stat_tile(tw2, 118, color, val, unit, cap), (PAD + i * (tw2 + gap), y))
-        y += 148 if brand_head else 132
+            img.paste(_stat_tile(tw2, 134, color, val, unit, cap), (PAD + i * (tw2 + gap), y))
+        y += 164 if brand_head else 148
 
         for im in sec_imgs:
             img.paste(im, (PAD, y))
