@@ -657,8 +657,8 @@ def _contain_img(data, w, h):
 
 def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val):
     pad = 24
-    row_h = 46
-    head_h = 54
+    row_h = 48
+    head_h = 56
     h = pad + head_h + len(rows) * row_h + pad + 2
     img = Image.new("RGB", (x0 and 1 or 1, 1), (0, 0, 0))
     img = Image.new("RGB", (x1 - x0, h), (0, 0, 0))
@@ -668,7 +668,7 @@ def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val):
     d.text((26, 12), title, font=f_sec, fill=(238, 241, 246))
     y = pad + head_h - 6
     for lab, val, vcol in rows:
-        d.text((26, y), _sani(lab), font=f_lab, fill=(150, 156, 168))
+        d.text((26, y), _sani(lab), font=f_lab, fill=(176, 184, 196))
         if val:
             val = _sani(val)
             max_vw = x1 - x0 - 26 - 190
@@ -813,7 +813,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
     try:
         W = 760
         PAD = 22
-        cover_h = 176
+        cover_h = 0 if brand_head else 176
         if cover:
             try:
                 _ci = Image.open(io.BytesIO(cover))
@@ -821,9 +821,9 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             except Exception:
                 cover_h = 196
 
-        f_sec = _font(26, True)
-        f_lab = _font(23)
-        f_val = _font(24, True)
+        f_sec = _font(28, True)
+        f_lab = _font(24)
+        f_val = _font(25, True)
         sec_imgs = []
         for title_s, color, rows in sections:
             im = _sec(W, PAD, W - PAD, title_s, color, rows, f_sec, f_lab, f_val)
@@ -848,7 +848,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                 dd.text((22, yy), ln, font=f_in, fill=(206, 213, 224))
                 yy += 38
             sec_imgs.append(im)
-        h = cover_h + (296 if brand_head else 338) + sum(i.height + 14 for i in sec_imgs)
+        h = cover_h + (436 if brand_head else 338) + sum(i.height + 14 for i in sec_imgs)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
 
@@ -872,12 +872,13 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                 _t = i / max(1, cover_h - 1)
                 c = int(40 - 27 * _t)
                 d.line([0, i, W, i], fill=(c, c + 3, c + 12))
-            d.line([0, cover_h - 1, W, cover_h - 1], fill=(30, 34, 44))
+            if cover_h > 0:
+                d.line([0, cover_h - 1, W, cover_h - 1], fill=(30, 34, 44))
 
         # 头像
         ax, ay, r = PAD + 60, cover_h - 30, 50
         if brand_head:
-            _lx, _ly, _lh = PAD + 24, 26, 54
+            _lx, _ly, _lh = PAD + 24, cover_h + 28, 54
             _lg_w = _paste_brand(img, _lx, _ly, _lh) or 0
             _title_x = _lx + (_lg_w + 22 if _lg_w else 0)
             _ty = _ly + _lh // 2
@@ -928,7 +929,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             od.line([hh // 2, 1, pw - hh // 2, 1], fill=(255, 196, 196, 34), width=1)
             od.rounded_rectangle([pad, hh // 2 - 9, pad + bw, hh // 2 + 9], radius=2, fill=(255, 90, 98, 232))
             _sp_text(od, pad + bw + pg, hh // 2, txt, f_p, (255, 150, 152, 255), SP)
-            img.paste(ov, (W - PAD - pw, (24 if brand_head else cover_h - 49)), ov)
+            img.paste(ov, (W - PAD - pw, (cover_h + 26 if brand_head else cover_h - 49)), ov)
         if status_pill:
             txt, col = status_pill
             f_s = _font(21)
@@ -943,10 +944,10 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
                                  fill=(16, 18, 24, 212), outline=(255, 255, 255, 28), width=1)
             gd.ellipse([dotx - 4, ph // 2 - 4, dotx + 4, ph // 2 + 4], fill=col + (235,))
             _sp_text(gd, tx, ph // 2, t2, f_s, col + (255,), SP2)
-            img.paste(ov2, (W - PAD - pw2, (94 if brand_head else cover_h + 18)), ov2)
+            img.paste(ov2, (W - PAD - pw2, (cover_h + 96 if brand_head else cover_h + 18)), ov2)
 
         # 数据块
-        y = (cover_h + 34) if brand_head else (cover_h + 92)
+        y = (cover_h + 168) if brand_head else (cover_h + 92)
         n = max(1, len(tiles))
         gap = 12
         tw2 = (W - PAD * 2 - gap * (n - 1)) // n
@@ -974,7 +975,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
         return None
 
 
-def render_user_card(u, logo=None, cover=None):
+def render_user_card(u, logo=None, cover=None, sign=None):
     totals = u.get("totals") or {}
     vtc = u.get("vtc") or {}
     pos_raw = ((u.get("position") or {}).get("name") or u.get("role_label") or "").strip()
@@ -1016,6 +1017,15 @@ def render_user_card(u, logo=None, cover=None):
         ("所在车队", (240, 170, 60), rows2),
         ("当前状态", (139, 132, 184), rows3),
     ]
+    sign = sign or u.get("_sign") or {}
+    if sign:
+        st = int(sign.get("streak") or 0)
+        tt = int(sign.get("total") or 0)
+        sections.append(("签到记录", (86, 186, 132), [
+            ("连续签到", "%d 天" % st, (112, 204, 162)),
+            ("累计签到", "%d 次" % tt, (112, 204, 162)),
+            ("最近签到", sign.get("last") or "—", (238, 241, 246)),
+        ]))
     jobs = u.get("deliveries") or []
     if isinstance(jobs, list) and jobs:
         j = jobs[0]
@@ -3045,6 +3055,22 @@ def do_checkin(uid):
     return "签到成功！\n连续签到：{} 天\n累计签到：{} 次\n今天日期：{}".format(rec["streak"], rec["total"], today)
 
 
+def _sign_of(qq):
+    """按 QQ 号取签到记录，没签过返回 None（档案卡就不显示签到区）"""
+    try:
+        db = load_json(CHECKIN_PATH, {})
+        if not isinstance(db, dict):
+            return None
+        rec = db.get(str(qq or "").strip()) or {}
+        tt = int(rec.get("total") or 0)
+        if tt <= 0:
+            return None
+        return {"streak": int(rec.get("streak") or 0), "total": tt,
+                "last": rec.get("last") or "—"}
+    except Exception:
+        return None
+
+
 def checkin_rank():
     db = load_json(CHECKIN_PATH, {})
     if not isinstance(db, dict) or not db:
@@ -3315,7 +3341,11 @@ def build_client(cfg):
                                 cv = await fetch_img(_s3, data.get("cover"))
                         except Exception:
                             av = cv = None
-                        png = await _render_async(render_user_card, data, av, cv)
+                        try:
+                            _sg = _sign_of(uid)
+                        except Exception:
+                            _sg = None
+                        png = await _render_async(render_user_card, data, av, cv, _sg)
                     elif fresh and LAST_CARD.get("kind") == "stats":
                         png = await _render_async(render_stats_card, data if isinstance(data, dict) else {})
                     elif fresh and LAST_CARD.get("kind") == "servers":
