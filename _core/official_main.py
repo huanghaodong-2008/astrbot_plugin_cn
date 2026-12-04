@@ -528,6 +528,7 @@ except Exception:
 CARD_W = 920
 PAD = 34
 _SS = 1.55  # 高清超采样倍率（手机/电脑端 1:1 显示才清晰）
+PLUGIN_BRAND = "CNTIR查询"
 
 
 def _wrap(draw, text, font, maxw):
@@ -557,35 +558,41 @@ def render_card(title, body):
         return None
     try:
         S = _SS
-        W = int(CARD_W * S)
-        pad = int(PAD * S)
-        f_text = _font(int(28 * S), True)
+        f = lambda x: int(x * S)
+        W = f(CARD_W)
+        pad = f(PAD)
+        f_text = _font(f(27), True)
         probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
         inner = W - pad * 2
         lines = _wrap(probe, body, f_text, inner)
-        lh = int(44 * S)
-        head = int(92 * S)
-        h = int(14 * S) + head + int(20 * S) + len(lines) * lh + pad + int(48 * S)
-        h = max(h, int(260 * S))
+        lh = f(44)
+        head = f(92)
+        sub_h = f(48) if title else 0
+        h = f(14) + head + f(20) + sub_h + len(lines) * lh + pad + f(48)
+        h = max(h, f(260))
         img = Image.new("RGB", (W, h), (12, 14, 20))
         d = ImageDraw.Draw(img)
-        m = int(12 * S)
-        d.rounded_rectangle([m, m, W - m, h - m], radius=int(26 * S), fill=(25, 29, 42))
-        d.rounded_rectangle([m, m, W - m, m + head], radius=int(26 * S), fill=(35, 41, 62))
-        d.rectangle([m, m + head - int(26 * S), W - m, m + head], fill=(35, 41, 62))
-        d.rectangle([pad, m + head - int(6 * S), pad + int(46 * S), m + head - int(2 * S)], fill=(124, 156, 255))
-        _lw = _paste_brand(img, pad, m + int(22 * S), int(34 * S))
-        _tx = pad + (_lw + int(14 * S) if _lw else 0)
-        d.text((_tx, m + int(22 * S) + int(17 * S)), title,
-               font=_fit_title_font(d, title, int(38 * S), W - pad - _tx - int(150 * S)),
-               fill=(255, 255, 255), anchor="lm")
-        d.text((W - pad - int(150 * S), m + int(34 * S)), "CNTIR · 商洛", font=_font(int(24 * S)), fill=(140, 156, 194))
-        y = m + head + int(20 * S)
+        m = f(12)
+        d.rounded_rectangle([m, m, W - m, h - m], radius=f(26), fill=(25, 29, 42))
+        d.rounded_rectangle([m, m, W - m, m + head], radius=f(26), fill=(35, 41, 62))
+        d.rectangle([m, m + head - f(26), W - m, m + head], fill=(35, 41, 62))
+        # 顶栏：logo + 插件名
+        _lw = _paste_brand(img, pad, m + f(24), f(40))
+        _tx = pad + (_lw + f(16) if _lw else 0)
+        d.text((_tx, m + f(24) + f(20)), PLUGIN_BRAND,
+               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - pad - _tx - f(20)),
+               fill=(244, 247, 252), anchor="lm")
+        y = m + head + f(18)
+        if title:
+            d.rectangle([pad, y + f(2), pad + f(5), y + f(34)], fill=(124, 156, 255))
+            d.text((pad + f(16), y + f(18)), _sani(title), font=_font(f(30), True),
+                   fill=(228, 233, 242), anchor="lm")
+            y += sub_h
         for ln in lines:
-            d.text((pad, y), ln, font=f_text, fill=(224, 230, 246))
+            d.text((pad, y), ln, font=f_text, fill=(226, 231, 246))
             y += lh
         if "数据来源" not in str(body):
-            d.text((pad, h - int(14 * S) - int(34 * S)), "数据来源 cntir.ltchedui.com", font=_font(int(21 * S)),
+            d.text((pad, h - f(14) - f(30)), "数据来源 cntir.ltchedui.com", font=_font(f(21)),
                    fill=(170, 179, 194))
         buf = io.BytesIO()
         img.save(buf, "PNG", compress_level=6)
@@ -683,18 +690,32 @@ def _bar(d, box, color, r=14):
 IMG_BASE = "https://cntir.ltchedui.com"
 
 
+_IMG_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+           "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+
+
 async def fetch_img(session, path):
-    """下载 CNTIR 的头像 / 封面（相对路径自动补域名）"""
+    """下载 CNTIR 的头像 / 封面：补全域名 + 浏览器 UA + 自动跟随 307 跳转，失败静默降级"""
     if not path:
         return None
-    try:
-        url = path if str(path).startswith("http") else IMG_BASE + path
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=12)) as r:
-            if r.status != 200:
-                return None
-            return await r.read()
-    except Exception:
-        return None
+    p0 = str(path)
+    urls = [p0] if p0.startswith("http") else [IMG_BASE + p0]
+    hdr = {"User-Agent": _IMG_UA, "Referer": SITE + "/", "Accept": "image/*,*/*"}
+    for url in urls:
+        for _ in range(2):
+            try:
+                async with session.get(url, headers=hdr, allow_redirects=True,
+                                       timeout=aiohttp.ClientTimeout(total=15)) as r:
+                    if r.status != 200:
+                        continue
+                    ctype = (r.headers.get("Content-Type") or "").lower()
+                    body = await r.read()
+                    if not body or (ctype and "image" not in ctype and "octet" not in ctype):
+                        continue
+                    return body
+            except Exception:
+                continue
+    return None
 
 
 def _hex_rgb(color, default=(238, 241, 246)):
@@ -1087,7 +1108,7 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
             _ty = _ly + _lh // 2
         else:
             d.rounded_rectangle([ax - r - f(5), ay - r - f(5), ax + r + f(5), ay + r + f(5)],
-                                radius=f(16), fill=(238, 241, 246))
+                                radius=f(16), fill=(255, 255, 255))
             av = _square_img(logo, r * 2, f(10)) if logo else None
             if av:
                 img.paste(av, (ax - r, ay - r), av)
@@ -1368,84 +1389,89 @@ def _wrapq(d2, text, font, maxw, maxlines=2, sp=0):
 
 
 def _list_card(title, subtitle, items, note=None, pill=None, empty_tip="暂无数据"):
-    """通用列表卡：序号徽章 + 可两行标题 + 右侧数值/标签"""
+    """通用列表卡：序号徽章 + 可两行标题 + 右侧数值/标签（左上统一 logo + 插件名）"""
     if Image is None:
         return None
     try:
-        W, PAD = 760, 22
-        f_h = _font(44, True)
-        f_sub = _font(24)
-        f_l = _font(24, True)
-        f_r = _font(23, True)
-        f_t = _font(18, True)
-        f_no = _font(17, True)
-        f_note = _font(22)
+        S = _SS
+        f = lambda x: int(x * S)
+        W, PAD = f(760), f(22)
+        f_sub = _font(f(24))
+        f_l = _font(f(26), True)
+        f_r = _font(f(25), True)
+        f_t = _font(f(18), True)
+        f_no = _font(f(18), True)
+        f_note = _font(f(22))
         probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
         rows = []
         for i, it in enumerate(items):
             left, right, col = str(it[0]), it[1], it[2]
             left = re.sub(r"^\s*%d\s*[.、]\s*" % (i + 1), "", left) or left
             tag = it[3] if len(it) > 3 else None
-            tagw = (int(_sp_text_w(probe, str(tag), f_t, 0.6)) + 26 + 12) if tag else 0
-            rw = (int(probe.textlength(str(right), font=f_r)) + 18) if right else 0
-            avail = (W - PAD * 2) - 46 - tagw - rw - 76
+            tagw = (int(_sp_text_w(probe, str(tag), f_t, 0.6)) + f(26) + f(12)) if tag else 0
+            rw = (int(probe.textlength(str(right), font=f_r)) + f(18)) if right else 0
+            avail = (W - PAD * 2) - f(46) - tagw - rw - f(76)
             lines = _wrapq(probe, _sani(left), f_l, avail, 2)
             rows.append((lines, right, col, tag, tagw, rw))
 
-        head_h = 160
-        rh_list = [max(64, 20 + len(r[0]) * 33 + 18) for r in rows] or [72]
-        note_h = 36 if note else 0
-        h = head_h + sum(x + 9 for x in rh_list) + note_h + 86
+        head_h = f(168)
+        rh_list = [max(f(66), f(20) + len(r[0]) * f(34) + f(20)) for r in rows] or [f(72)]
+        note_h = f(36) if note else 0
+        h = head_h + sum(x + f(9) for x in rh_list) + note_h + f(88)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
-        d.rectangle([0, 0, W, 5], fill=(79, 169, 194))
-        _lw = _paste_brand(img, PAD + 2, 22, 40)
-        _tx = PAD + 2 + (_lw + 16 if _lw else 0)
-        d.text((_tx, 22 + 21), _sani(title),
-               font=_fit_title_font(d, title, 44, W - PAD - _tx), fill=(238, 241, 246), anchor="lm")
-        d.text((PAD + 4, 96), subtitle, font=f_sub, fill=(150, 158, 172))
+        d.rectangle([0, 0, W, f(5)], fill=(79, 169, 194))
+        # 顶栏：logo + 插件名
+        _lw = _paste_brand(img, PAD + f(2), f(24), f(40))
+        _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
+        d.text((_tx, f(24) + f(20)), PLUGIN_BRAND,
+               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - PAD - _tx - f(20)),
+               fill=(244, 247, 252), anchor="lm")
+        # 副标题 = 业务名 + 副信息（不再重复品牌）
+        sub_txt = (title + " · " + subtitle) if (title and subtitle) else (title or subtitle or "")
+        sub_line = _wrapq(probe, _sani(sub_txt), f_sub, W - PAD * 2 - f(100), 1)[0]
+        d.text((PAD + f(4), f(104)), sub_line, font=f_sub, fill=(150, 158, 172))
         if pill:
-            _chip(img, W - PAD, 100, pill, _font(20, True), h=36, sp=0.8,
+            _chip(img, W - PAD, f(108), pill, _font(f(20), True), h=f(36), sp=0.8,
                   fg=(150, 218, 228), base=(26, 78, 92), alpha=70)
 
         y = head_h
         if not items:
-            d.rounded_rectangle([PAD, y, W - PAD, y + 72], radius=12, fill=(21, 24, 31), outline=(33, 38, 48), width=1)
-            d.text((PAD + 24, y + 36), empty_tip, font=f_note, fill=(150, 156, 168), anchor="lm")
-            y += 72 + 9
+            d.rounded_rectangle([PAD, y, W - PAD, y + f(72)], radius=f(12), fill=(21, 24, 31), outline=(33, 38, 48), width=1)
+            d.text((PAD + f(24), y + f(36)), empty_tip, font=f_note, fill=(150, 156, 168), anchor="lm")
+            y += f(72) + f(9)
         for i, (lines, right, col, tag, tagw, rw) in enumerate(rows):
             rh = rh_list[i]
-            d.rounded_rectangle([PAD, y, W - PAD, y + rh], radius=12,
+            d.rounded_rectangle([PAD, y, W - PAD, y + rh], radius=f(12),
                                 fill=(21, 24, 31) if i % 2 == 0 else (18, 20, 26),
                                 outline=(33, 38, 48), width=1)
             bcy = y + rh // 2
-            # 序号徽章
-            d.rounded_rectangle([PAD + 14, bcy - 15, PAD + 14 + 30, bcy + 15], radius=8, fill=(38, 43, 56))
+            d.rounded_rectangle([PAD + f(14), bcy - f(15), PAD + f(14) + f(30), bcy + f(15)], radius=f(8), fill=(38, 43, 56))
             num = str(i + 1)
-            d.text((PAD + 14 + 15, bcy), num, font=f_no, fill=(216, 178, 106), anchor="mm")
-            tx = PAD + 14 + 30 + 14
+            d.text((PAD + f(14) + f(15), bcy), num, font=f_no, fill=(216, 178, 106), anchor="mm")
+            tx = PAD + f(14) + f(30) + f(14)
             if len(lines) == 1:
                 d.text((tx, bcy), lines[0], font=f_l, fill=(234, 238, 245), anchor="lm")
             else:
-                ty = bcy - 17
+                ty = bcy - f(18)
                 for ln in lines:
                     d.text((tx, ty), ln, font=f_l, fill=(234, 238, 245), anchor="lm")
-                    ty += 33
-            _rtext = rw - 18 if rw else 0
+                    ty += f(34)
+            _rtext = rw - f(18) if rw else 0
             if right:
-                d.text((W - PAD - 16, bcy), _sani(str(right)), font=f_r,
+                d.text((W - PAD - f(16), bcy), _sani(str(right)), font=f_r,
                        fill=col or (150, 200, 255), anchor="rm")
             if tag:
-                _chip(img, W - PAD - 16 - _rtext - 14, bcy - 17, tag, f_t, h=34)
-            y += rh + 9
+                _chip(img, W - PAD - f(16) - _rtext - f(14), bcy - f(17), tag, f_t, h=f(34))
+            y += rh + f(9)
         if note:
-            d.text((PAD + 4, y + 4), note, font=f_note, fill=(128, 134, 146))
+            d.text((PAD + f(4), y + f(4)), note, font=f_note, fill=(128, 134, 146))
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(21)
-        d.text((PAD, h - 66), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
-        d.text((PAD, h - 30), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(f(21))
+        d.text((PAD, h - f(66)), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · %s" % _now_txt(), font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - f(30)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
-        img.save(buf, "PNG", compress_level=1)
+        img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
     except Exception:
         log("渲染列表卡失败：" + traceback.format_exc(limit=2))
@@ -1466,7 +1492,7 @@ def render_vtc_list(d, page=1, rank=False):
         rows.append(("%d. %s" % (i, x.get("name", "?")),
                      "%s 人%s" % (x.get("members", 0), " · 招募中" if x.get("recruiting") else ""), col,
                      "官方认证" if (x.get("verified") or is_certified(x.get("id"))) else None))
-    title = "CNTIR 车队排名" if rank else "CNTIR 车队名录"
+    title = "车队排名" if rank else "车队名录"
     sub = ("按人数排序 · 共 %d 家" % len(items)) if rank else ("共 %d 家 · 第 %d/%d 页" % (total, page, pages))
     return _list_card(title, sub, rows, note=None if rank else "发「车队 2」翻页 · 「找队 关键词」搜索", pill="车队榜" if rank else None)
 
@@ -1479,7 +1505,7 @@ def render_servers(d):
         rows.append((x.get("name") or x.get("code") or "服务器",
                      "%s/%s" % (x.get("players", 0), x.get("max_players", x.get("maxplayers", 0))),
                      (110, 158, 118) if on else (150, 156, 168)))
-    return _list_card("CNTIR 服务器列表", "共 %d 台 · 实时人数" % len(items), rows,
+    return _list_card("服务器列表", "共 %d 台 · 实时人数" % len(items), rows,
                       note="服务器可能正在维护，人数为 0 属正常", pill="服务器")
 
 
@@ -1490,17 +1516,20 @@ def render_news(d, idx=0):
     for i, x in enumerate(items[:10], 1):
         cat = "开发日志" if (x.get("category") == "devblog") else "新闻"
         rows.append(("%d. %s" % (i, (x.get("title") or "?")[:44]), cat, (150, 200, 255)))
-    return _list_card("CNTIR 新闻", "共 %d 条 · 发「新闻 序号」看全文" % total, rows, pill="新闻")
+    return _list_card("新闻", "共 %d 条 · 发「新闻 序号」看全文" % total, rows, pill="新闻")
 
 
 def render_ann(d):
-    """公告卡：每条公告整段正文自动换行，左侧级别色条"""
+    """公告卡：每条公告整段正文自动换行，左侧级别色条（左上 logo + 插件名）"""
     if Image is None:
         return None
     items = d if isinstance(d, list) else (d or {}).get("items") or []
     try:
-        W, PAD = 760, 22
-        f_sec, f_body, f_time = _font(30, True), _font(24), _font(21)
+        S = _SS
+        f = lambda x: int(x * S)
+        W, PAD = f(760), f(22)
+        f_sec, f_body, f_time = _font(f(30), True), _font(f(24)), _font(f(21))
+        f_sub = _font(f(24))
         blocks = []
         for i, x in enumerate(items[:6], 1):
             lvl = x.get("level") or ""
@@ -1508,41 +1537,44 @@ def render_ann(d):
             label = {"warning": "重要", "danger": "紧急", "info": "通知"}.get(lvl, "公告")
             body = (x.get("body") or "").replace("\r", "")
             blocks.append((i, label, col, body, ts(x.get("created"))[:16], x.get("url") or ""))
-        # 先量高度
         tmp = ImageDraw.Draw(Image.new("RGB", (W, 10)))
         heights = []
         for i, label, col, body, tm, url in blocks:
-            lines = _wrap(tmp, body, f_body, W - PAD * 2 - 46) if body else ["（无正文）"]
-            heights.append(64 + len(lines) * 36 + (40 if url else 0) + 24)
-        h = 168 + (sum(heights) + 12 * len(blocks) if blocks else 80) + 84
+            lines = _wrap(tmp, body, f_body, W - PAD * 2 - f(46)) if body else ["（无正文）"]
+            heights.append(f(64) + len(lines) * f(36) + (f(40) if url else 0) + f(24))
+        h = f(168) + (sum(heights) + f(12) * len(blocks) if blocks else f(80)) + f(88)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
-        d.rectangle([0, 0, W, 6], fill=(60, 190, 210))
-        d.text((PAD + 4, 34), "CNTIR 站内公告", font=_font(44, True), fill=(238, 241, 246))
-        d.text((PAD + 6, 100), "共 %d 条 · 来自 CNTIR 官方公告" % len(items), font=_font(24), fill=(150, 158, 172))
-        y = 168
+        d.rectangle([0, 0, W, f(6)], fill=(60, 190, 210))
+        _lw = _paste_brand(img, PAD + f(2), f(26), f(40))
+        _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
+        d.text((_tx, f(26) + f(20)), PLUGIN_BRAND,
+               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - PAD - _tx - f(20)),
+               fill=(244, 247, 252), anchor="lm")
+        d.text((PAD + f(6), f(104)), "站内公告 · 共 %d 条" % len(items), font=f_sub, fill=(150, 158, 172))
+        y = f(168)
         if not blocks:
-            d.text((PAD + 6, y + 20), "当前没有公告", font=_font(26), fill=(150, 156, 168))
+            d.text((PAD + f(6), y + f(20)), "当前没有公告", font=_font(f(26)), fill=(150, 156, 168))
         for (i, label, col, body, tm, url), bh in zip(blocks, heights):
-            d.rounded_rectangle([PAD, y, W - PAD, y + bh], radius=14, fill=(28, 32, 41))
-            d.rounded_rectangle([PAD, y, PAD + 6, y + bh], radius=3, fill=col)
+            d.rounded_rectangle([PAD, y, W - PAD, y + bh], radius=f(14), fill=(28, 32, 41))
+            d.rounded_rectangle([PAD, y, PAD + f(6), y + bh], radius=f(3), fill=col)
             tw = _txt_w(d, label, f_sec)
-            d.rounded_rectangle([PAD + 22, y + 18, PAD + 22 + tw + 26, y + 18 + 40], radius=10, fill=col)
-            d.text((PAD + 35, y + 25), label, font=f_sec, fill=(20, 22, 28))
-            d.text((PAD + 22 + tw + 42, y + 27), "#%d · %s" % (i, tm), font=f_time, fill=(150, 158, 172))
-            yy = y + 70
-            for ln in (_wrap(d, body, f_body, W - PAD * 2 - 46) if body else ["（无正文）"]):
-                d.text((PAD + 22, yy), ln, font=f_body, fill=(226, 230, 238))
-                yy += 36
+            d.rounded_rectangle([PAD + f(22), y + f(18), PAD + f(22) + tw + f(26), y + f(18) + f(40)], radius=f(10), fill=col)
+            d.text((PAD + f(35), y + f(25)), label, font=f_sec, fill=(20, 22, 28))
+            d.text((PAD + f(22) + tw + f(42), y + f(27)), "#%d · %s" % (i, tm), font=f_time, fill=(150, 158, 172))
+            yy = y + f(70)
+            for ln in (_wrap(d, body, f_body, W - PAD * 2 - f(46)) if body else ["（无正文）"]):
+                d.text((PAD + f(22), yy), ln, font=f_body, fill=(226, 230, 238))
+                yy += f(36)
             if url:
-                d.text((PAD + 22, yy + 4), "详情：" + url[:64], font=f_time, fill=(120, 200, 255))
-            y += bh + 12
+                d.text((PAD + f(22), yy + f(4)), "详情：" + url[:64], font=f_time, fill=(120, 200, 255))
+            y += bh + f(12)
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(21)
-        d.text((PAD, h - 68), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
-        d.text((PAD, h - 34), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(f(21))
+        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
-        img.save(buf, "PNG", compress_level=1)
+        img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
     except Exception:
         log("渲染公告卡失败：" + traceback.format_exc(limit=2))
@@ -1555,7 +1587,7 @@ def render_events(d):
     for i, x in enumerate(items[:10], 1):
         rows.append(("%d. %s" % (i, (x.get("title") or "?")[:24]),
                      ts(x.get("start") or x.get("start_at") or x.get("created"))[:10], (240, 170, 60)))
-    return _list_card("CNTIR 联运活动", "共 %d 场" % ((d or {}).get("total") or len(items)), rows,
+    return _list_card("联运活动", "共 %d 场" % ((d or {}).get("total") or len(items)), rows,
                       empty_tip="当前没有排期的联运活动", pill="活动")
 
 
@@ -1670,21 +1702,22 @@ def render_team(d, avatars=None):
 
 
 def render_stats_card(st):
-    """平台总览：4 数据块 + 分区"""
+    """平台总览：4 数据块 + 分区（左上 logo + 插件名）"""
     if Image is None:
         return None
     try:
-        W = 760
-        PAD = 22
+        S = _SS
+        f = lambda x: int(x * S)
+        W, PAD = f(760), f(22)
         tiles = [
             (str(st.get("players_online", 0)), "人", "在线司机", (110, 158, 118)),
             (str(st.get("users", 0)), "人", "注册人数", (60, 190, 210)),
             (str(st.get("vtcs", 0)), "家", "入驻车队", (216, 178, 106)),
             (human_km(st.get("distance_km", 0)), "km", "累计里程", (139, 132, 184)),
         ]
-        f_sec = _font(26, True)
-        f_lab = _font(23)
-        f_val = _font(24, True)
+        f_sec = _font(f(34), True)
+        f_lab = _font(f(30), True)
+        f_val = _font(f(31), True)
         secs = [
             ("平台现状", (60, 190, 210), [
                 ("在线司机", "%s 人" % st.get("players_online", 0), (110, 158, 118)),
@@ -1697,35 +1730,37 @@ def render_stats_card(st):
                 ("待开始活动", "%s 场" % st.get("events_upcoming", 0), (232, 96, 120)),
             ]),
         ]
-        sec_imgs = [_sec(W, PAD, W - PAD, t, c, r, f_sec, f_lab, f_val) for t, c, r in secs]
-        h = 160 + 118 + sum(i.height + 14 for i in sec_imgs) + 84
+        sec_imgs = [_sec(W, PAD, W - PAD, t_, c, r, f_sec, f_lab, f_val, s=S) for t_, c, r in secs]
+        h = f(168) + f(134) + sum(i.height + f(14) for i in sec_imgs) + f(88)
         img = Image.new("RGB", (W, h), (11, 13, 17))
         d = ImageDraw.Draw(img)
-        d.rectangle([0, 0, W, 6], fill=(60, 190, 210))
-        _lw = _paste_brand(img, PAD + 2, 24, 42)
-        _tx = PAD + 4 + (_lw + 16 if _lw else 0)
-        d.text((_tx, 24 + 22), "平台总览",
-               font=_fit_title_font(d, "平台总览", 46, W - PAD - _tx),
-               fill=(238, 241, 246), anchor="lm")
-        d.text((PAD + 6, 100), "实时数据 · %s" % _now_txt(), font=_font(24), fill=(150, 158, 172))
-        gap = 14
+        d.rectangle([0, 0, W, f(6)], fill=(60, 190, 210))
+        _lw = _paste_brand(img, PAD + f(2), f(26), f(40))
+        _tx = PAD + f(2) + (_lw + f(16) if _lw else 0)
+        d.text((_tx, f(26) + f(20)), PLUGIN_BRAND,
+               font=_fit_title_font(d, PLUGIN_BRAND, f(42), W - PAD - _tx - f(20)),
+               fill=(244, 247, 252), anchor="lm")
+        d.text((PAD + f(6), f(104)), "平台总览 · 实时数据 · %s" % _now_txt(), font=_font(f(24)), fill=(150, 158, 172))
+        gap = f(14)
         tw = (W - PAD * 2 - gap * 3) // 4
+        y = f(164)
         for i, (v, u, cap, c) in enumerate(tiles):
-            img.paste(_stat_tile(tw, 104, c, v, u, cap), (PAD + i * (tw + gap), 150))
-        y = 268
+            img.paste(_stat_tile(tw, f(134), c, v, u, cap, s=S), (PAD + i * (tw + gap), y))
+        y += f(148)
         for im in sec_imgs:
             img.paste(im, (PAD, y))
-            y += im.height + 14
+            y += im.height + f(14)
         name, ver, author, qqgroup = _card_meta()
-        f_foot = _font(21)
-        d.text((PAD, h - 68), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
-        d.text((PAD, h - 34), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
+        f_foot = _font(f(21))
+        d.text((PAD, h - f(68)), "鹿途商洛研发 · 数据来自 CNTIR 公开接口 · cntir.ltchedui.com", font=f_foot, fill=(152, 160, 175))
+        d.text((PAD, h - f(34)), "作者 %s · QQ交流群 %s · %s" % (author, qqgroup, ver), font=f_foot, fill=(152, 160, 175))
         buf = io.BytesIO()
-        img.save(buf, "PNG", compress_level=1)
+        img.save(buf, "PNG", compress_level=6)
         return buf.getvalue()
     except Exception:
         log("渲染总览卡失败：" + traceback.format_exc(limit=2))
         return None
+
 
 # ==================== 高级色板（低饱和 / 深色 / 金属点缀） ====================
 C_BG = (11, 13, 17)
@@ -1803,9 +1838,9 @@ def render_menu_card(help_text):
         d = ImageDraw.Draw(img)
         _lw = _paste_brand(img, PAD, 38, 48)
         _tx = PAD + (_lw + 20 if _lw else 0)
-        d.text((_tx, 38 + 25), "功能菜单",
-               font=_fit_title_font(d, "功能菜单", 54, W - PAD - _tx), fill=(238, 241, 246), anchor="lm")
-        d.text((PAD, 118), "CN 平台全部功能 · 发「菜单」回主菜单 · 共 %d 条" % n_rows,
+        d.text((_tx, 38 + 25), PLUGIN_BRAND,
+               font=_fit_title_font(d, PLUGIN_BRAND, 54, W - PAD - _tx), fill=(244, 247, 252), anchor="lm")
+        d.text((PAD, 118), "功能菜单 · CN 平台全部功能 · 发「菜单」回主菜单 · 共 %d 条" % n_rows,
                font=_font(26), fill=(150, 158, 172))
 
         y = 196
@@ -1909,8 +1944,9 @@ def render_sign_card(txt):
         img = Image.new("RGB", (W, H), C_BG)
         d = ImageDraw.Draw(img)
 
-        d.rectangle([PAD, 54, PAD + 72, 58], fill=C_GOLD)
-        d.text((PAD, 74), "DAILY CHECK-IN", font=_font(22), fill=C_FOOT)
+        _lw = _paste_brand(img, PAD, 44, 46)
+        _tx = PAD + (_lw + 16 if _lw else 0)
+        d.text((_tx, 44 + 23), PLUGIN_BRAND, font=_font(26, True), fill=(238, 241, 246), anchor="lm")
         d.text((PAD, 108), "今日已签到" if done else "签到成功", font=_font(56, True), fill=C_TXT)
 
         wk = "一二三四五六日"[today.weekday()]
@@ -2106,10 +2142,11 @@ def render_row_card(title, subtitle, rows, texts=None, pill=None):
         _tx = card_x0 + PAD + (_lg_w + 28 if _lg_w else 0)
         _cy = M + 40 + 10 + 43
         _maxw = card_x1 - PAD - 320 - _tx
-        d.text((_tx, _cy - 22), title or "", anchor="lm",
-               font=_fit_title_font(d, title or "", 56, max(220, _maxw)),
+        d.text((_tx, _cy - 22), PLUGIN_BRAND, anchor="lm",
+               font=_fit_title_font(d, PLUGIN_BRAND, 56, max(220, _maxw)),
                fill=(238, 241, 246))
-        d.text((_tx, _cy + 44), subtitle or "", font=f_sub, fill=(158, 166, 180), anchor="lm")
+        _sub_txt = ("%s · %s" % (title, subtitle)) if (title and subtitle) else (title or subtitle or "")
+        d.text((_tx, _cy + 44), _sub_txt, font=f_sub, fill=(158, 166, 180), anchor="lm")
         if pill:
             pw = _txt_w(d, pill, f_sub) + 56
             d.rounded_rectangle([card_x1 - PAD - pw, M + 46, card_x1 - PAD, M + 116], radius=36, fill=(228, 70, 74))
