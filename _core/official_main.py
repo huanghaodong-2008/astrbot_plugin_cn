@@ -691,9 +691,56 @@ _IMG_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
            "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
 
-async def fetch_img(session, path):
-    """下载 CNTIR 的头像 / 封面：补全域名 + 浏览器 UA + 自动跟随 307 跳转，失败静默降级"""
+# ===== 图片本地缓存（plugins/cn_img_cache/<ID>/avatar.png、cover.jpg）=====
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+IMG_CACHE = os.path.join(os.path.dirname(PLUGIN_ROOT), "cn_img_cache")
+_IMG_EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
+def _cache_read(kind, key):
+    if not kind or key is None:
+        return None
+    for ext in _IMG_EXT:
+        try:
+            f = os.path.join(IMG_CACHE, str(key), kind + ext)
+            if os.path.exists(f) and os.path.getsize(f) > 0:
+                with open(f, "rb") as fh:
+                    body = fh.read()
+                if body:
+                    return body
+        except Exception:
+            continue
+    return None
+
+
+def _cache_write(kind, key, body, ctype):
+    if not (kind and key and body):
+        return
+    c = (ctype or "").lower()
+    ext = ".png"
+    if "jpeg" in c or "jpg" in c:
+        ext = ".jpg"
+    elif "webp" in c:
+        ext = ".webp"
+    elif "gif" in c:
+        ext = ".gif"
+    try:
+        d = os.path.join(IMG_CACHE, str(key))
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, kind + ext), "wb") as fh:
+            fh.write(body)
+    except Exception:
+        pass
+
+
+async def fetch_img(session, path, kind=None, key=None):
+    """取头像/封面：先读本地缓存 → 再走网络（UA + 跟随 307 + 重试）→ 成功即写缓存"""
     if not path:
+        return _cache_read(kind, key)
+    cached = _cache_read(kind, key)
+    if cached:
+        return cached
+    if session is None:
         return None
     p0 = str(path)
     urls = [p0] if p0.startswith("http") else [IMG_BASE + p0]
@@ -709,6 +756,7 @@ async def fetch_img(session, path):
                     body = await r.read()
                     if not body or (ctype and "image" not in ctype and "octet" not in ctype):
                         continue
+                    _cache_write(kind, key, body, ctype)
                     return body
             except Exception:
                 continue
@@ -871,6 +919,15 @@ def _contain_img(data, w, h):
     except Exception:
         return None
 
+def _fill_img(data, W, H):
+    """按 cover 方式铺满（等比放大后居中裁切），避免封面两侧留黑边"""
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    r = max(W / float(im.width), H / float(im.height))
+    nw, nh = max(W, int(round(im.width * r))), max(H, int(round(im.height * r)))
+    im = im.resize((nw, nh), Image.LANCZOS)
+    x = (nw - W) // 2
+    y = (nh - H) // 2
+    return im.crop((x, y, x + W, y + H))
 
 def _sec(W, x0, x1, title, color, rows, f_sec, f_lab, f_val, s=1.0):
     pad = int(26 * s)
@@ -1074,7 +1131,10 @@ def _compose_archive(title, subtitle, pill, status_pill, tiles, sections, intro=
         d = ImageDraw.Draw(img)
 
         # 封面
-        cv = _contain_img(cover, W, cover_h) if cover else None
+        try:
+            cv = _fill_img(cover, W, cover_h) if cover else None
+        except Exception:
+            cv = _contain_img(cover, W, cover_h) if cover else None
         if cv:
             img.paste(cv, (0, 0))
             grad = Image.new("L", (1, cover_h))
@@ -3088,7 +3148,7 @@ async def handle(session, uid, text):
                     ids.append(m)
         TEAM_AV.clear()
         for m in ids[:24]:
-            png = await fetch_img(session, m.get("avatar"))
+            png = await fetch_img(session, m.get("avatar"), "avatar", m.get("id"))
             if png:
                 TEAM_AV[str(m.get("id"))] = png
         note_card("team", d)
@@ -3586,8 +3646,9 @@ def build_client(cfg):
                     if fresh and LAST_CARD.get("kind") == "user" and text.startswith("【玩家档案】"):
                         try:
                             async with aiohttp.ClientSession() as _s3:
-                                av = await fetch_img(_s3, data.get("avatar"))
-                                cv = await fetch_img(_s3, data.get("cover"))
+                                _uid_k = data.get("id") or uid
+                                av = await fetch_img(_s3, data.get("avatar"), "avatar", _uid_k)
+                                cv = await fetch_img(_s3, data.get("cover"), "cover", _uid_k)
                         except Exception:
                             av = cv = None
                         try:
@@ -3616,8 +3677,9 @@ def build_client(cfg):
                     elif fresh and LAST_CARD.get("kind") == "vtc" and text.startswith("【车队详情】"):
                         try:
                             async with aiohttp.ClientSession() as _s3:
-                                lg = await fetch_img(_s3, data.get("logo"))
-                                cv = await fetch_img(_s3, data.get("cover"))
+                                _vid = data.get("id")
+                                lg = await fetch_img(_s3, data.get("logo"), "logo", _vid)
+                                cv = await fetch_img(_s3, data.get("cover"), "cover", _vid)
                         except Exception:
                             lg = cv = None
                         png = await _render_async(render_vtc_card, data, lg, cv)
