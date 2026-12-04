@@ -10,13 +10,23 @@ CNTIR（欧洲卡车模拟2 联机平台）数据查询插件。纯查询，不�
 
 ## 一、安装
 
-任选一种，装完**重启一次 AstrBot**：
+**最快：一条命令（不重启，装完自动热重载，实测 1 秒内生效）**
+
+```bash
+cd /home/user/AstrBot/data/plugins/astrbot_plugin_cn && bash install.sh
+```
+
+`install.sh` 会自己下载安装包 → 备份旧版到 `plugin_backups/` → 覆盖文件 → 清 `__pycache__` → 调面板接口热重载。国内拉 GitHub 慢就加镜像包：`bash install.sh -z <zip 直链或本地路径>`。Windows 版用 `install.ps1`（`-Zip` 同样支持直链）。
+
+**面板安装（三条任选一，装完重启一次 AstrBot）**
 
 1. 后台「插件市场」搜 `astrbot_plugin_cn` 点安装；
 2. 「从链接安装」填 `https://github.com/huanghaodong-2008/astrbot_plugin_cn`（国内报「插件校验失败」就选镜像 `https://hk.gh-proxy.com`）；
-3. 下载 zip 后「从文件安装」。
+3. 下载 zip 后「从文件安装」（包体已压到约 90 KB，上传/解压更快）。
 
 装好后群里发 **菜单** 或 **cn帮助**，能出图片卡片就说明通了。
+
+> 安装慢的常见原因与对策：GitHub Release 直连在国内经常只有几十 KB/s，面板上传还要走一遍浏览器上传 + 解压 + 整目录备份。`install.sh` 绕开浏览器上传，且只做增量覆盖，1 秒内完成；升级同样用它，不必重启整机。
 
 ---
 
@@ -114,6 +124,9 @@ astrbot_plugin_cn/
 ├── _conf_schema.json    # 配置表单
 ├── VERSION              # 1.9.7
 ├── README.md
+├── install.sh           # 一键安装/升级（Linux）
+├── install.ps1          # 一键安装/升级（Windows）
+├── assets/cntir-logo.png # 卡面品牌 LOGO（透明底，已压缩）
 └── _core/
     ├── official_main.py # 业务内核：文案、绘图、数据
     ├── shim.py          # OneBot11 传输层
@@ -127,6 +140,10 @@ astrbot_plugin_cn/
 
 **1.9.7**
 
+- 安装提速（同版本修补，不另起版本号）：新增 `install.sh` / `install.ps1` 一键安装脚本，
+  下载→备份→覆盖→清 `__pycache__`→热重载全程 1 秒内完成，绕开面板上传与整机重启
+- 包体从 234 KB 压到约 90 KB：`logo.png` 41 KB→6.6 KB、`assets/cntir-logo.png` 130 KB→20 KB
+  （128 色量化，卡面实际绘制高度 ≤80 px，肉眼无差）
 - 认证配色调整：「官方认证」统一改为平台红（#D63C3E），覆盖档案数据块数值与色条、
   「认证」行、右上状态胶囊、车队名录徽章；「认证车队」保持青、普通保持灰
 - 版本号四处同步 1.9.7
